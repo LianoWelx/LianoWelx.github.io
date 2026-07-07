@@ -1,0 +1,72 @@
+<script>
+(() => {
+  const root = document.documentElement;
+  const prefetched = new Set();
+  let transitionBound = false;
+
+  const isInternalDocumentLink = link => {
+    if (!link || !link.href) return false;
+    const url = new URL(link.href, location.href);
+    if (url.origin !== location.origin) return false;
+    if (link.target || link.download) return false;
+    if (url.pathname === location.pathname && url.search === location.search && url.hash) return false;
+    return true;
+  };
+
+  const prefetch = href => {
+    if (prefetched.has(href)) return;
+    prefetched.add(href);
+    const node = document.createElement('link');
+    node.rel = 'prefetch';
+    node.href = href;
+    node.as = 'document';
+    node.dataset.lianoPrefetch = 'true';
+    document.head.appendChild(node);
+  };
+
+  const setupPrefetch = () => {
+    const links = Array.from(document.querySelectorAll('a[href]')).filter(isInternalDocumentLink);
+    if ('IntersectionObserver' in window) {
+      const observer = new IntersectionObserver(entries => {
+        entries.forEach(entry => {
+          if (!entry.isIntersecting) return;
+          prefetch(entry.target.href);
+          observer.unobserve(entry.target);
+        });
+      }, { rootMargin: '160px' });
+      links.forEach(link => observer.observe(link));
+      return;
+    }
+    links.slice(0, 8).forEach(link => prefetch(link.href));
+  };
+
+  const setupFallbackTransitions = () => {
+    if (transitionBound || window.pjax || window.Pjax) return;
+    transitionBound = true;
+    document.addEventListener('click', event => {
+      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      const link = event.target.closest && event.target.closest('a[href]');
+      if (!isInternalDocumentLink(link)) return;
+      event.preventDefault();
+      root.classList.add('liano-page-leaving');
+      window.setTimeout(() => {
+        location.href = link.href;
+      }, 140);
+    });
+  };
+
+  const boot = () => {
+    root.classList.add('liano-enhanced');
+    setupPrefetch();
+    setupFallbackTransitions();
+  };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot, { once: true });
+  } else {
+    boot();
+  }
+
+  document.addEventListener('pjax:success', setupPrefetch);
+})();
+</script>
