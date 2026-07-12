@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#13c2a3" />
+    <title>Life of Liano 发布后台</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="hero">
+        <p class="eyebrow">Life of Liano Admin</p>
+        <h1>随时写，安全发布。</h1>
+        <p class="hero-text">登录你的 GitHub 账号后，新建文章会提交到博客源码分支，并自动触发 Hexo 构建。</p>
+        <div class="status" id="status">正在检查登录状态…</div>
+      </section>
+
+      <section class="login-card" id="loginCard" hidden>
+        <h2>需要登录</h2>
+        <p>只有白名单 GitHub 用户可以发布文章。普通访客无法进入写作流程。</p>
+        <a class="button primary" href="/api/auth/start">使用 GitHub 登录</a>
+      </section>
+
+      <section class="editor-grid" id="editorShell" hidden>
+        <form class="editor-card" id="postForm">
+          <div class="user-row">
+            <img id="avatar" alt="" />
+            <div>
+              <strong id="userName">LianoWelx</strong>
+              <span>已登录，可以发布</span>
+            </div>
+            <button type="button" class="ghost" id="logoutButton">退出</button>
+          </div>
+
+          <label>
+            标题
+            <input name="title" maxlength="120" required placeholder="今天想记录什么？" />
+          </label>
+
+          <label>
+            简介 description
+            <textarea name="description" rows="2" maxlength="220" placeholder="会显示在首页摘要和搜索里"></textarea>
+          </label>
+
+          <div class="two-cols">
+            <label>
+              分类 categories
+              <input name="categories" placeholder="生活，学习" />
+            </label>
+            <label>
+              标签 tags
+              <input name="tags" placeholder="日记，随笔" />
+            </label>
+          </div>
+
+          <label>
+            可选 slug
+            <input name="slug" placeholder="留空则按标题生成" />
+          </label>
+
+          <label>
+            正文 Markdown
+            <textarea class="content-input" name="content" required placeholder="从这里开始写正文。支持 Markdown，例如 ## 小标题、- 列表、> 引用。"></textarea>
+          </label>
+
+          <div class="actions">
+            <button type="button" class="button secondary" id="previewButton">预览</button>
+            <button type="submit" class="button primary" id="publishButton">发布文章</button>
+          </div>
+        </form>
+
+        <aside class="preview-card">
+          <div class="preview-heading">
+            <h2>预览</h2>
+            <span>简易 Markdown 预览</span>
+          </div>
+          <article class="preview" id="preview">
+            <p>写一点内容，然后点“预览”。</p>
+          </article>
+        </aside>
+      </section>
+    </main>
+
+    <script src="/app.js" type="module"></script>
+  </body>
+</html>

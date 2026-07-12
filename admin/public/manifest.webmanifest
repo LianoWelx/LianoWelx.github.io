@@ -1,0 +1,16 @@
+{
+  "name": "Life of Liano 发布后台",
+  "short_name": "Liano Admin",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5fbfa",
+  "theme_color": "#13c2a3",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

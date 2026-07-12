@@ -1,0 +1,13 @@
+{
+  "name": "life-of-liano-admin",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Private publishing admin for Life of Liano.",
+  "scripts": {
+    "dev": "vercel dev",
+    "check": "node scripts/smoke-check.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

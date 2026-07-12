@@ -19,10 +19,20 @@
 - 发布前保留预览和二次确认；失败时显示可读错误，不把 token、请求头或内部堆栈暴露给前端。
 - 建议保存发布日志：发布时间、标题、commit hash、操作者、成功或失败状态。
 
+## 当前实现状态
+
+本仓库已经新增 `admin/` 私有发布后台 MVP：
+
+- 前端是移动端友好的静态页面，可部署到 Vercel。
+- 后端是 Vercel Serverless Functions，负责 GitHub OAuth 登录、会话校验和发布 API。
+- 仅允许 `ALLOWED_GITHUB_LOGIN` 指定的 GitHub 用户发布。
+- 发布时服务端通过 GitHub App 把 Markdown 写入 `source/_posts/`。
+- `.github/workflows/deploy-pages.yml` 会在 `source` 分支更新后自动构建 Hexo，并把生成结果发布到 `main`。
+
 ## 后续实现分期
 
 1. 最小版：登录、Markdown 编辑、预览、提交到 `source/_posts/`、触发部署。
 2. 体验版：图片上传、草稿箱、标签/分类选择、自动生成 permalink、发布前 diff。
 3. 稳定版：回滚到上一版本、发布日志、速率限制、备份、二次验证。
 
-本轮只预留这份方案，不新增公开写作 API，也不上线 `/admin`。
+本轮已经实现最小版后台骨架。上线前还需要你在 Vercel 和 GitHub 中配置 OAuth App、GitHub App 和服务端环境变量。

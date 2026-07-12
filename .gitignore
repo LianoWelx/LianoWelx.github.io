@@ -4,5 +4,7 @@ db.json
 *.log
 node_modules/
 public/
+!admin/public/
+!admin/public/**
 .deploy*/
 _multiconfig.yml

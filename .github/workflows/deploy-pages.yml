@@ -1,0 +1,59 @@
+name: Build and deploy Hexo
+
+on:
+  push:
+    branches:
+      - source
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout source branch
+        uses: actions/checkout@v4
+        with:
+          ref: source
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Hexo site
+        run: |
+          npm run clean
+          npm run build
+
+      - name: Deploy generated site to main
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git clone --depth 1 --branch main "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ../deploy
+          rsync -a --delete --exclude ".git" public/ ../deploy/
+          touch ../deploy/.nojekyll
+          cd ../deploy
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No site changes to deploy."
+          else
+            git commit -m "Deploy site from source ${GITHUB_SHA}"
+            git push origin main
+          fi
