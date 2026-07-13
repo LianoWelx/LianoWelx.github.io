@@ -4,6 +4,14 @@
   const prefetched = new Set();
   let transitionBound = false;
 
+  const setupAdminEntry = () => {
+    const link = document.querySelector('.menu a[href^="https://life-of-liano-admin.vercel.app"]');
+    if (!link) return;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.setAttribute('aria-label', '登录后台并写文章');
+  };
+
   const isInternalDocumentLink = link => {
     if (!link || !link.href) return false;
     const url = new URL(link.href, location.href);
@@ -57,6 +65,7 @@
 
   const boot = () => {
     root.classList.add('liano-enhanced');
+    setupAdminEntry();
     setupPrefetch();
     setupFallbackTransitions();
   };
@@ -67,6 +76,9 @@
     boot();
   }
 
-  document.addEventListener('pjax:success', setupPrefetch);
+  document.addEventListener('pjax:success', () => {
+    setupAdminEntry();
+    setupPrefetch();
+  });
 })();
 </script>

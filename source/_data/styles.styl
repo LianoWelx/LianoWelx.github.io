@@ -97,6 +97,25 @@ header.header
   opacity: 1
   transform: translateY(-1px)
 
+.menu .menu-item a[href^='https://life-of-liano-admin.vercel.app']
+  align-items: center
+  background: var(--liano-accent-soft)
+  border: 1px solid var(--liano-border)
+  box-shadow: 0 8px 22px var(--liano-accent-soft)
+  color: var(--link-hover-color)
+  display: inline-flex
+  font-weight: 650
+  opacity: 1
+  white-space: nowrap
+
+.menu .menu-item a[href^='https://life-of-liano-admin.vercel.app']:hover
+  border-color: var(--liano-accent)
+  box-shadow: 0 11px 28px var(--liano-accent-soft)
+
+.menu .menu-item a[href^='https://life-of-liano-admin.vercel.app']:focus-visible
+  outline: 2px solid var(--liano-accent)
+  outline-offset: 3px
+
 .main-inner
   box-sizing: border-box
   max-width: calc(100% - 36px)
