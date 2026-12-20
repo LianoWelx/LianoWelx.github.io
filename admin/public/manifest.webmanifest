@@ -1,10 +1,10 @@
 {
-  "name": "Life of Liano 发布后台",
-  "short_name": "Liano Admin",
+  "name": "Life of Liano 写作台",
+  "short_name": "Liano 写作台",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#f5fbfa",
-  "theme_color": "#13c2a3",
+  "background_color": "#fafcfb",
+  "theme_color": "#12353d",
   "icons": [
     {
       "src": "/icon.svg",

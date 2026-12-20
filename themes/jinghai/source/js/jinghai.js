@@ -30,6 +30,7 @@
   if (back && document.referrer) {
     const from = new URL(document.referrer);
     if (from.origin === location.origin && from.pathname !== location.pathname) {
+      if (from.pathname === '/') from.hash = 'posts';
       back.href = from.href;
     }
   }

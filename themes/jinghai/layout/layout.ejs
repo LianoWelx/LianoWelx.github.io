@@ -24,6 +24,8 @@
   <link rel="icon" href="<%= url_for('images/favicon.svg') %>" type="image/svg+xml">
   <link rel="apple-touch-icon" href="<%= url_for('images/favicon-180x180.png') %>">
   <% if (is_home_first_page()) { %>
+    <link rel="stylesheet" href="<%= url_for('css/cover.css') %>">
+    <script src="<%= url_for('js/cover.js') %>"></script>
     <link rel="preload" href="<%= url_for('images/jinghai-day.webp') %>" as="image" media="(prefers-color-scheme: light)" fetchpriority="high">
     <link rel="preload" href="<%= url_for('images/jinghai.webp') %>" as="image" media="(prefers-color-scheme: dark)" fetchpriority="high">
   <% } %>
@@ -33,6 +35,16 @@
   <script defer src="<%= url_for('js/search.js') %>"></script>
 </head>
 <body id="top">
+  <% if (is_home_first_page()) { %>
+    <a class="cover" href="#posts" aria-label="进入博客">
+      <span class="cover-art"></span>
+      <div class="cover-inner">
+        <span class="brand"><span class="brand-mark"></span><%= theme.brand %></span>
+        <div class="cover-copy"><%- partial('_partial/masthead', { cover: true }) %></div>
+        <span class="enter">进入博客<span class="icon" aria-hidden="true"></span></span>
+      </div>
+    </a>
+  <% } %>
   <a class="skip" href="#main">跳到内容</a>
   <header class="site-header">
     <a class="brand" href="<%= url_for('/') %>" aria-label="<%= config.title %> 首页">
@@ -51,7 +63,7 @@
       <span class="icon icon-search" aria-hidden="true"></span>
     </button>
   </header>
-  <main id="main" class="<%= is_post() ? 'reader' : '' %>">
+  <main id="main" tabindex="-1" class="<%= is_post() ? 'reader' : '' %>">
     <%- body %>
   </main>
   <footer class="site-footer">

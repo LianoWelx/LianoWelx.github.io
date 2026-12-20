@@ -45,6 +45,7 @@
 
 *, *::before, *::after { box-sizing: border-box; }
 [hidden], dialog:not([open]) { display: none !important; }
+html:not([data-cover]) .cover { display: none; }
 html { scroll-padding-top: 1.5rem; -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;

@@ -1,88 +1,118 @@
 <!doctype html>
 <html lang="zh-CN">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#13c2a3" />
-    <title>Life of Liano 发布后台</title>
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="stylesheet" href="/styles.css" />
-  </head>
-  <body>
-    <main class="shell">
-      <section class="hero">
-        <p class="eyebrow">Life of Liano Admin</p>
-        <h1>随时写，安全发布。</h1>
-        <p class="hero-text">登录你的 GitHub 账号后，新建文章会提交到博客源码分支，并自动触发 Hexo 构建。</p>
-        <div class="status" id="status">正在检查登录状态…</div>
-      </section>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#fafcfb" media="(prefers-color-scheme:light)">
+  <meta name="theme-color" content="#0d1618" media="(prefers-color-scheme:dark)">
+  <meta name="robots" content="noindex,nofollow">
+  <title>写作台 · Life of Liano</title>
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/mark.png">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="stylesheet" href="/styles.css">
+  <script defer src="/vendor/marked.min.js"></script>
+  <script defer src="/vendor/purify.min.js"></script>
+  <script defer src="/markdown.js"></script>
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark" aria-hidden="true"></span>Liano <span class="section-name">写作台</span></div>
+    <a class="blog" href="https://lianowelx.github.io/#posts" target="_blank" rel="noopener noreferrer">查看博客 <i class="external"></i></a>
+    <details id="account" hidden>
+      <summary aria-label="账户菜单"><img id="avatar" alt="" hidden><span id="initial"></span><i class="down"></i></summary>
+      <div class="popover">
+        <strong id="userName"></strong>
+        <button type="button" id="logoutButton"><i class="logout"></i>退出登录</button>
+      </div>
+    </details>
+  </header>
+  <main>
+    <div class="notice" role="status" aria-live="polite" id="notice">
+      <span id="status">正在检查登录状态…</span>
+      <a id="loginAgain" href="/api/auth/start" hidden>重新登录</a>
+      <a id="commit" target="_blank" rel="noopener noreferrer" hidden>查看提交</a>
+      <button type="button" id="newPost" hidden>新建文章</button>
+    </div>
 
-      <section class="login-card" id="loginCard" hidden>
-        <h2>需要登录</h2>
-        <p>只有白名单 GitHub 用户可以发布文章。普通访客无法进入写作流程。</p>
-        <a class="button primary" href="/api/auth/start">使用 GitHub 登录</a>
-      </section>
+    <section class="welcome" id="loginCard" hidden>
+      <div class="landscape intro">
+        <div>
+          <h1>Life <em>of</em> Liano<b>.</b></h1>
+          <p>记录生活、学习<span>和一些正在发生的小事</span></p>
+        </div>
+        <div class="signin">
+          <a href="/api/auth/start" class="solid">使用 GitHub 登录 <i class="arrow"></i></a>
+          <small><i class="lock"></i>仅限博客作者</small>
+        </div>
+      </div>
+    </section>
+    <noscript>请启用 JavaScript 后登录写作台。</noscript>
 
-      <section class="editor-grid" id="editorShell" hidden>
-        <form class="editor-card" id="postForm">
-          <div class="user-row">
-            <img id="avatar" alt="" />
-            <div>
-              <strong id="userName">LianoWelx</strong>
-              <span>已登录，可以发布</span>
+    <section id="editorShell" hidden aria-label="文章编辑器">
+      <form id="postForm" data-mode="edit" autocomplete="off" novalidate>
+        <div class="landscape title-area">
+          <textarea id="title" name="title" rows="1" maxlength="120" placeholder="文章标题" aria-label="文章标题" required></textarea>
+          <div class="byline"><span id="count">0 字</span><span id="draft" title="草稿保留在当前标签页，关闭标签页或退出登录后清除">新建文章</span></div>
+        </div>
+        <div class="bar">
+          <div class="modes" role="group" aria-label="阅读模式">
+            <button id="editButton" type="button" data-mode="edit" aria-pressed="true"><i class="pen"></i>写作</button>
+            <button id="previewButton" type="button" data-mode="preview" aria-pressed="false"><i class="eye"></i>预览</button>
+            <button id="splitButton" type="button" data-mode="split" aria-pressed="false"><i class="columns"></i>分屏</button>
+          </div>
+          <button type="button" id="settingsButton" aria-label="文章设置" aria-haspopup="dialog" title="文章设置"><i class="sliders"></i><span>文章设置</span></button>
+          <button type="submit" class="solid" id="publishButton" aria-haspopup="dialog"><i class="send"></i>发布</button>
+        </div>
+        <div class="panes">
+          <div class="writing">
+            <div class="tools" role="group" aria-label="Markdown 排版">
+              <button type="button" data-format="heading" title="二级标题" aria-label="二级标题"><i class="heading"></i></button>
+              <button type="button" data-format="bold" title="加粗 (Ctrl / ⌘ + B)" aria-label="加粗"><i class="bold"></i></button>
+              <button type="button" data-format="italic" title="斜体 (Ctrl / ⌘ + I)" aria-label="斜体"><i class="italic"></i></button>
+              <button type="button" data-format="list" title="无序列表" aria-label="无序列表"><i class="list"></i></button>
+              <button type="button" data-format="quote" title="引用" aria-label="引用"><i class="quote"></i></button>
+              <button type="button" data-format="code" title="代码" aria-label="代码"><i class="code"></i></button>
+              <button type="button" data-format="link" title="链接 (Ctrl / ⌘ + K)" aria-label="链接"><i class="link"></i></button>
+              <small>Markdown</small>
             </div>
-            <button type="button" class="ghost" id="logoutButton">退出</button>
+            <textarea id="content" name="content" required maxlength="120000" aria-label="正文" placeholder="从这里开始写下今天的故事…" spellcheck="false"></textarea>
           </div>
+          <article id="preview" aria-label="文章预览" tabindex="0"></article>
+        </div>
 
-          <label>
-            标题
-            <input name="title" maxlength="120" required placeholder="今天想记录什么？" />
-          </label>
-
-          <label>
-            简介 description
-            <textarea name="description" rows="2" maxlength="220" placeholder="会显示在首页摘要和搜索里"></textarea>
-          </label>
-
-          <div class="two-cols">
-            <label>
-              分类 categories
-              <input name="categories" placeholder="生活，学习" />
-            </label>
-            <label>
-              标签 tags
-              <input name="tags" placeholder="日记，随笔" />
-            </label>
+        <dialog id="settings" aria-labelledby="settingsTitle">
+          <div class="dialog-head"><h2 id="settingsTitle">文章设置</h2>
+            <button type="button" aria-label="关闭设置" data-dismiss><i class="close"></i></button>
           </div>
-
-          <label>
-            可选 slug
-            <input name="slug" placeholder="留空则按标题生成" />
-          </label>
-
-          <label>
-            正文 Markdown
-            <textarea class="content-input" name="content" required placeholder="从这里开始写正文。支持 Markdown，例如 ## 小标题、- 列表、> 引用。"></textarea>
-          </label>
-
-          <div class="actions">
-            <button type="button" class="button secondary" id="previewButton">预览</button>
-            <button type="submit" class="button primary" id="publishButton">发布文章</button>
-          </div>
-        </form>
-
-        <aside class="preview-card">
-          <div class="preview-heading">
-            <h2>预览</h2>
-            <span>简易 Markdown 预览</span>
-          </div>
-          <article class="preview" id="preview">
-            <p>写一点内容，然后点“预览”。</p>
-          </article>
-        </aside>
-      </section>
-    </main>
-
-    <script src="/app.js" type="module"></script>
-  </body>
+          <label>摘要<textarea name="description" maxlength="220" rows="3" placeholder="显示在博客首页和搜索结果中"></textarea></label>
+          <label>分类<input name="categories" placeholder="生活"></label>
+          <label>标签<input name="tags" placeholder="生活"></label>
+          <p class="hint">多个分类或标签用逗号分隔，留空默认为「生活」。</p>
+          <label>文章短链接（可选）<input name="slug" placeholder="留空时根据标题生成"></label>
+          <div class="dialog-actions"><button type="button" class="solid" data-dismiss>完成</button></div>
+        </dialog>
+      </form>
+    </section>
+  </main>
+  <dialog id="publishDialog" aria-labelledby="publishHeading">
+    <h2 id="publishHeading">确认发布文章？</h2>
+    <article id="review"></article>
+    <p>将提交到 GitHub，构建完成后所有人都能在博客上阅读。</p>
+    <div class="dialog-actions">
+      <button id="cancelPublish" type="button" data-dismiss autofocus>继续编辑</button>
+      <button id="confirmPublish" type="button" class="solid">确认发布</button>
+    </div>
+  </dialog>
+  <dialog id="logoutDialog" aria-labelledby="logoutHeading">
+    <h2 id="logoutHeading">退出登录？</h2>
+    <p>当前标签页中未发布的内容也会被清除。</p>
+    <div class="dialog-actions">
+      <button type="button" data-dismiss autofocus>继续编辑</button>
+      <button id="confirmLogout" type="button" class="solid">退出登录</button>
+    </div>
+  </dialog>
+</body>
 </html>
