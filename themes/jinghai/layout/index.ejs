@@ -1,0 +1,15 @@
+<% if (is_home_first_page()) { %>
+  <section class="hero" aria-labelledby="site-title">
+    <div>
+      <h1 id="site-title"><% if (config.title === 'Life of Liano') { %>Life <em>of</em> Liano<% } else { %><%= config.title %><% } %><b aria-hidden="true">.</b></h1>
+      <% if (config.subtitle) { const split = config.subtitle.indexOf('和'); %>
+        <p><% if (split > 0) { %><%= config.subtitle.slice(0, split) %><span><%= config.subtitle.slice(split) %></span><% } else { %><%= config.subtitle %><% } %></p>
+      <% } %>
+    </div>
+  </section>
+<% } %>
+<div class="section-bar">
+  <h2>最新文章</h2>
+  <a href="<%= url_for(config.archive_dir + '/') %>">全部归档 <span class="icon icon-out" aria-hidden="true"></span></a>
+</div>
+<%- partial('_partial/list') %>

@@ -1,0 +1,25 @@
+<% const contents = page.toc === false ? '' : toc(page.content); %>
+<div class="read-progress" aria-hidden="true"></div>
+<article>
+  <div class="post-tools">
+    <a class="return" href="<%= url_for('/') %>"><span class="icon icon-left" aria-hidden="true"></span>返回</a>
+    <% if (contents) { %>
+      <details class="toc-panel">
+        <summary><span class="icon icon-list" aria-hidden="true"></span>目录</summary>
+        <nav aria-label="文章目录"><%- contents %></nav>
+      </details>
+    <% } %>
+  </div>
+  <header class="post-head">
+    <%- partial('_partial/meta', { post: page }) %>
+    <h1 class="post-title"><%= entry_info(page).title %></h1>
+  </header>
+  <div class="post-body"><%- page.content %></div>
+  <% if (page.prev || page.next) { %>
+    <nav class="post-nav" aria-label="相邻文章">
+      <% for (const [post, label] of [[page.prev, '上一篇'], [page.next, '下一篇']]) { if (!post) continue; %>
+        <a href="<%= url_for(post.path) %>"><small><%= label %></small><%= entry_info(post).title %></a>
+      <% } %>
+    </nav>
+  <% } %>
+</article>

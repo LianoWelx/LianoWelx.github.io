@@ -1,0 +1,8 @@
+brand: Liano
+editor_url: https://life-of-liano-admin.vercel.app
+
+# 可选的展示标题与摘要。键是文章 slug，原文件、日期和永久链接不变。
+entries:
+  2026年4月11日:
+    title: 第一次写日记
+    description: 终于简单搭建完了我的博客网站。

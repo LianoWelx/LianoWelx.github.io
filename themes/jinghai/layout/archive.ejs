@@ -1,0 +1,5 @@
+<div class="section-bar">
+  <h1><%= ['归档', page.year, page.month && page.month + ' 月'].filter(Boolean).join(' / ') %></h1>
+  <% if (page.year) { %><a href="<%= url_for(config.archive_dir + '/') %>">全部归档</a><% } %>
+</div>
+<%- partial('_partial/list') %>

@@ -1,0 +1,18 @@
+<% if (['categories', 'tags'].includes(page.type)) {
+  const terms = site[page.type].sort('name').filter(term => term.length);
+%>
+  <div class="section-bar"><h1><%= page.title %></h1></div>
+  <% if (!terms.length) { %><p class="empty">还没有<%= page.title %></p><% } %>
+  <% terms.forEach(term => { %>
+    <a class="term" href="<%= url_for(term.path) %>">
+      <span><%= term.name %></span>
+      <small><%= term.length %> 篇</small>
+      <span class="icon icon-right" aria-hidden="true"></span>
+    </a>
+  <% }) %>
+<% } else { %>
+  <article class="reader">
+    <h1 class="post-title"><%= page.title %></h1>
+    <div class="post-body"><%- page.content %></div>
+  </article>
+<% } %>

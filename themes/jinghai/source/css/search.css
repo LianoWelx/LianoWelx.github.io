@@ -1,0 +1,127 @@
+html:has(#site-search[open]) { overflow: hidden; }
+
+#site-search {
+  width: min(36rem, calc(100% - 2rem));
+  margin: min(12vh, 7rem) auto auto;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 16px 56px rgb(0 0 0 / 16%);
+}
+
+#site-search::backdrop { background: rgb(4 14 17 / 44%); }
+
+.search-panel {
+  display: flex;
+  flex-direction: column;
+  max-height: 72vh;
+  max-height: 72dvh;
+}
+
+.search-bar,
+.search-feedback {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding-inline: 18px 8px;
+}
+
+.search-bar {
+  min-height: 58px;
+  border-bottom: 1px solid var(--rule);
+}
+
+.search-bar label {
+  display: flex;
+  color: var(--soft);
+}
+
+.search-bar:focus-within label { color: var(--ac); }
+
+#search-query {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  color: inherit;
+  caret-color: var(--ac);
+  font: inherit;
+  font-size: 16px;
+}
+
+#search-query::placeholder { color: var(--soft); }
+#search-query:focus-visible { outline: none; }
+.search-bar:focus-within { border-color: var(--ac); }
+
+#site-search button {
+  min-width: 44px;
+  min-height: 44px;
+  color: var(--ac);
+}
+
+#site-search [data-search-close] {
+  display: grid;
+  place-items: center;
+  color: var(--soft);
+  margin-left: 4px;
+}
+
+#site-search [data-search-close]:hover { color: var(--ink); }
+
+.search-feedback {
+  justify-content: space-between;
+  min-height: 48px;
+  font-size: 13px;
+  color: var(--soft);
+}
+
+#search-results {
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+}
+
+#search-results a {
+  display: block;
+  padding: 14px 18px;
+  border-top: 1px solid var(--rule);
+  color: inherit;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  outline-offset: -3px;
+  transition: background-color .18s var(--ease);
+}
+
+#search-results a:is(:focus-visible, :hover) {
+  background: color-mix(in srgb, var(--ac) 7%, var(--surface));
+  color: var(--ac);
+}
+
+#search-results .post-title {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+#search-results p {
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.7;
+  margin: 4px 0 0;
+}
+
+@media (max-width: 660px) {
+  #site-search { margin-top: max(16px, env(safe-area-inset-top)); }
+  .search-panel { max-height: 60dvh; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #site-search[open] { animation: search-in .2s var(--ease); }
+  @keyframes search-in {
+    from { opacity: 0; transform: translateY(-6px); }
+  }
+}

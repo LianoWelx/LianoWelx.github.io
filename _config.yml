@@ -98,7 +98,7 @@ ignore:
 plugins:
   - hexo-asset-img
 ## Themes: https://hexo.io/themes/
-theme: next
+theme: jinghai
 
 # Deployment
 ## Docs: https://hexo.io/docs/one-command-deployment
