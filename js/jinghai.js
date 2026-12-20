@@ -1,0 +1,139 @@
+(() => {
+  const toggle = document.querySelector('.menu-toggle');
+  const nav = document.getElementById('site-nav');
+  const toc = document.querySelector('.toc-panel');
+  const isExpanded = () => toggle.getAttribute('aria-expanded') === 'true';
+  const closeMenu = () => toggle.setAttribute('aria-expanded', 'false');
+
+  toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(!isExpanded())));
+  matchMedia('(max-width: 660px)').addEventListener('change', closeMenu);
+  document.addEventListener('click', event => {
+    if (!toggle.contains(event.target)) closeMenu();
+    if (toc && (!toc.contains(event.target) || event.target.closest('a'))) toc.open = false;
+  });
+  document.addEventListener('focusin', event => {
+    if (!toggle.contains(event.target) && !nav.contains(event.target)) closeMenu();
+    if (toc && !toc.contains(event.target)) toc.open = false;
+  });
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || document.querySelector('dialog[open]')) return;
+    if (toc?.open) {
+      toc.open = false;
+      toc.querySelector('summary').focus();
+    } else if (isExpanded()) {
+      closeMenu();
+      toggle.focus();
+    }
+  });
+
+  const back = document.querySelector('.return');
+  if (back && document.referrer) {
+    const from = new URL(document.referrer);
+    if (from.origin === location.origin && from.pathname !== location.pathname) {
+      back.href = from.href;
+    }
+  }
+
+  // Carry only the title position across an ordinary article click. The header
+  // stays interactive and the browser keeps control of navigation and history.
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const marker = 'jinghai-title';
+  document.addEventListener('click', event => {
+    if (reduced.matches || event.defaultPrevented || event.button ||
+        event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    const link = event.target.closest('.post-link');
+    if (!link || link.origin !== location.origin || link.target || link.hasAttribute('download')) return;
+    const title = link.querySelector('.post-title');
+    const { left, top, bottom } = title.getBoundingClientRect();
+    if (bottom <= 0 || top >= innerHeight) return;
+    try {
+      sessionStorage.setItem(marker, JSON.stringify({ path: link.pathname, left, top, time: Date.now() }));
+    } catch { /* Storage is optional in private browsing. */ }
+  });
+
+  function enterArticle() {
+    let start;
+    try {
+      const value = sessionStorage.getItem(marker);
+      if (!value) return;
+      sessionStorage.removeItem(marker);
+      start = JSON.parse(value);
+    } catch { return; }
+    const title = document.querySelector('.reader .post-head .post-title');
+    if (!title?.animate || reduced.matches || start?.path !== location.pathname ||
+        Date.now() - start.time > 1800 || location.hash) return;
+    const rect = title.getBoundingClientRect();
+    const dx = start.left - rect.left, dy = start.top - rect.top;
+    title.animate([
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.91)' },
+      { transform: 'none' }
+    ], { duration: 340, easing: 'cubic-bezier(.22, .78, .18, 1)' });
+  }
+  enterArticle();
+
+  // Prefetch only on intent, without delaying any click.
+  const requested = new Set();
+  function prefetch(event) {
+    const link = event.target.closest('a[data-post-link]');
+    if (!link || navigator.connection?.saveData || requested.has(link.href)) return;
+    if (link.origin !== location.origin) return;
+    requested.add(link.href);
+    const hint = document.createElement('link');
+    hint.rel = 'prefetch';
+    hint.href = link.href;
+    document.head.append(hint);
+  }
+  document.addEventListener('pointerover', prefetch);
+  document.addEventListener('focusin', prefetch);
+
+  const topLink = document.querySelector('.back-top');
+  const progress = document.querySelector('.read-progress');
+  let frame;
+  function updateScroll() {
+    frame = null;
+    topLink.hidden = window.scrollY < 480;
+    if (!progress) return;
+    const height = document.documentElement.scrollHeight - window.innerHeight;
+    const fraction = height > 0 ? Math.max(0, Math.min(window.scrollY / height, 1)) : 0;
+    progress.style.transform = 'scaleX(' + fraction + ')';
+  }
+  function scheduleScroll() {
+    if (!frame) frame = requestAnimationFrame(updateScroll);
+  }
+  window.addEventListener('scroll', scheduleScroll, { passive: true });
+  window.addEventListener('resize', scheduleScroll);
+  window.addEventListener('pageshow', scheduleScroll);
+  if (progress && 'ResizeObserver' in window) new ResizeObserver(scheduleScroll).observe(document.body);
+
+  document.querySelectorAll('.post-body pre').forEach(pre => {
+    const block = pre.closest('figure.highlight') || pre;
+    if (block !== pre && !pre.closest('.code')) return;
+    const wrap = document.createElement('div');
+    wrap.className = 'code-wrap';
+    const button = document.createElement('button');
+    button.className = 'copy-code';
+    button.type = 'button';
+    button.textContent = '复制代码';
+    button.setAttribute('aria-live', 'polite');
+    block.before(wrap);
+    wrap.append(button, block);
+    let timer;
+    button.addEventListener('click', async () => {
+      const lines = pre.querySelectorAll('.line');
+      const code = lines.length ? Array.from(lines, line => line.textContent).join('\n') : pre.textContent;
+      try {
+        await navigator.clipboard.writeText(code);
+        button.textContent = '已复制';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(pre);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        button.textContent = '已选中，请手动复制';
+      }
+      clearTimeout(timer);
+      timer = setTimeout(() => { button.textContent = '复制代码'; }, 1800);
+    });
+  });
+})();
