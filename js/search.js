@@ -96,6 +96,7 @@
     button.addEventListener('click', () => open(button));
   });
   document.addEventListener('keydown', event => {
+    if (document.documentElement.hasAttribute('data-cover')) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k' && !event.isComposing) {
       event.preventDefault();
       open(document.activeElement);
