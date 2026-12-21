@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <!-- Opt in before the browser reaches the body, including on a cold navigation. -->
+  <style media="(prefers-reduced-motion: no-preference)">@view-transition { navigation: auto; }</style>
   <meta name="theme-color" content="#eef6f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081519" media="(prefers-color-scheme: dark)">
   <title>归档 · Life of Liano</title>
@@ -20,12 +22,14 @@
   <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/images/favicon-180x180.png">
   
-  <link rel="stylesheet" href="/css/jinghai.css?v=029e3ad58448">
-  <link rel="stylesheet" href="/css/search.css?v=a21b25f32b87">
-  <script defer src="/js/jinghai.js?v=b773c813d02d"></script>
-  <script defer src="/js/search.js?v=77fb2b73bac8"></script>
+  <link rel="stylesheet" href="/css/jinghai.css?v=0da9dd470723">
+  <link rel="stylesheet" href="/css/motion.css?v=188059cdb211">
+  <link rel="stylesheet" href="/css/search.css?v=d026af50503c">
+  
+  <script defer blocking="render" src="/js/jinghai.js?v=a1bfff2639cd"></script>
+  <script defer src="/js/search.js?v=a2c2a3449edb"></script>
 <meta name="generator" content="Hexo 8.1.1"></head>
-<body id="top">
+<body id="top" class="catalog">
   
   <a class="skip" href="#main">跳到内容</a>
   <header class="site-header">
@@ -35,7 +39,8 @@
     <button class="icon-button menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="导航菜单" type="button">
       <span class="icon icon-menu" aria-hidden="true"></span>
     </button>
-    <nav id="site-nav" aria-label="主导航">
+    <nav id="site-nav" aria-label="主导航" style="--count: 4; --current: 1">
+      <span class="nav-light" aria-hidden="true"></span>
       
         <a href="/#posts" >首页</a>
       
@@ -48,7 +53,7 @@
     </nav>
     <button class="icon-button search-button" data-search-open aria-controls="site-search" aria-haspopup="dialog"
             aria-label="搜索文章" title="搜索文章 (Ctrl / ⌘ + K)" type="button">
-      <span class="icon icon-search" aria-hidden="true"></span><span class="search-label">搜索</span>
+      <span class="icon icon-search" aria-hidden="true"></span>
     </button>
   </header>
   <main id="main" tabindex="-1" class="">
@@ -59,29 +64,32 @@
 
 
   <article class="post-item">
-    
-  <time class="post-date" datetime="2026-04-11T13:55:49.416Z">
-    <span class="icon icon-calendar" aria-hidden="true"></span>
-    <span class="year">2026</span><span class="month-day">04.11</span>
-  </time>
+    <time class="post-date" datetime="2026-04-11T13:55:49.416Z">2026 年 4 月 11 日</time>
 
-<div class="post-meta">
-  
-  
-    
-      <a class="categories" href="/categories/%E5%A4%A7%E5%AD%A6%E4%BA%BA%E7%94%9F/"><span class="icon icon-categories" aria-hidden="true"></span>大学人生</a>
-    
+  <div class="post-meta">
   
     
-      <a class="tags" href="/tags/%E7%94%9F%E6%B4%BB/"><span class="icon icon-tags" aria-hidden="true"></span>生活</a>
+      <a class="categories" href="/categories/%E5%A4%A7%E5%AD%A6%E4%BA%BA%E7%94%9F/">大学人生</a>
     
   
-</div>
+    
+      <a class="tags" href="/tags/%E7%94%9F%E6%B4%BB/">生活</a>
+    
+  
+  </div>
+
 
     <a class="post-link" data-post-link href="/2026/04/11/2026%E5%B9%B44%E6%9C%8811%E6%97%A5/">
+      
+  <span class="post-art" aria-hidden="true">
+    <img src="/images/first-diary.webp?v=86144eaaa8e5" alt="" decoding="async" loading="eager"
+         >
+  </span>
+
+
       <h2 class="post-title">第一次写日记</h2>
       <p class="summary">终于简单搭建完了我的博客网站。</p>
-      <span class="post-arrow" aria-hidden="true"><span class="icon icon-out"></span></span>
+      <span class="post-arrow" aria-hidden="true"><span class="icon icon-right"></span></span>
     </a>
   </article>
 
@@ -100,19 +108,27 @@
   <a class="back-top icon-button" href="#top" aria-label="返回顶部" hidden><span class="icon icon-up" aria-hidden="true"></span></a>
   <dialog id="site-search" aria-label="搜索文章" data-index="/search.json">
   <div class="search-panel">
-    <div class="search-bar">
-      <label for="search-query"><span class="icon icon-search" aria-hidden="true"></span></label>
-      <input type="search" id="search-query" aria-label="搜索关键词" aria-controls="search-results"
-             placeholder="搜索标题、日期或正文" autocomplete="off" enterkeyhint="search" autofocus>
+    <search class="search-bar">
+      <label for="search-query">
+        <span class="icon icon-search" aria-hidden="true"></span>
+        <input type="search" id="search-query" aria-label="搜索关键词" aria-controls="search-recent search-results"
+               placeholder="搜索文章、分类或标签" autocomplete="off" enterkeyhint="search" autofocus>
+      </label>
       <button type="button" aria-label="关闭搜索" data-search-close>
         <span class="icon icon-close" aria-hidden="true"></span>
       </button>
-    </div>
+    </search>
     <div class="search-feedback">
-      <span role="status"></span>
+      <span role="status" aria-atomic="true"></span>
       <button type="button" data-search-retry hidden>重试</button>
     </div>
-    <ul id="search-results" aria-label="搜索结果"></ul>
+    <ul class="search-list" id="search-recent" aria-label="最近发布"></ul>
+    <ul class="search-list" id="search-results" aria-label="搜索结果"></ul>
+    <footer class="search-keys">
+      <span><kbd>↑</kbd><kbd>↓</kbd>选择</span>
+      <span><kbd>Enter</kbd>打开</span>
+      <span><kbd>Esc</kbd>关闭</span>
+    </footer>
   </div>
 </dialog>
 

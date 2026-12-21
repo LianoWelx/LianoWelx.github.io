@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 414" preserveAspectRatio="none" fill="#ddf2ff" opacity=".74">
+  <!-- A single reusable layer above the portrait crop. -->
+  <defs><radialGradient id="light"><stop offset="0" stop-color="#fff"/><stop offset=".46" stop-color="#def6ff"/><stop offset="1" stop-color="#dfefff" stop-opacity="0"/></radialGradient></defs>
+  <circle cx="24.5" cy="20.2" r="1.9" opacity="0.25" fill="url(#light)"/>
+  <circle cx="265.6" cy="132.7" r=".75" opacity="0.23"/>
+  <circle cx="116.6" cy="245.2" r=".75" opacity="0.29"/>
+  <circle cx="357.6" cy="357.7" r=".75" opacity="0.6"/>
+  <circle cx="208.7" cy="56.2" r=".75" opacity="0.32"/>
+  <circle cx="59.7" cy="168.8" r=".75" opacity="0.63"/>
+  <circle cx="300.7" cy="281.3" r=".75" opacity="0.35"/>
+  <circle cx="151.8" cy="393.8" r=".75" opacity="0.66"/>
+  <circle cx="2.8" cy="92.3" r="1.9" opacity="0.39" fill="url(#light)"/>
+  <circle cx="243.8" cy="204.8" r=".75" opacity="0.28"/>
+  <circle cx="94.9" cy="317.3" r=".75" opacity="0.42"/>
+  <circle cx="335.9" cy="15.8" r=".75" opacity="0.73"/>
+  <circle cx="186.9" cy="128.4" r=".75" opacity="0.18"/>
+  <circle cx="38.0" cy="240.9" r=".75" opacity="0.76"/>
+  <circle cx="279.0" cy="353.4" r=".75" opacity="0.49"/>
+  <circle cx="130.0" cy="51.9" r=".75" opacity="0.8"/>
+  <circle cx="371.0" cy="164.4" r="1.9" opacity="0.52" fill="url(#light)"/>
+  <circle cx="222.1" cy="276.9" r=".75" opacity="0.83"/>
+  <circle cx="73.1" cy="389.5" r=".75" opacity="0.55"/>
+  <circle cx="314.1" cy="88.0" r=".75" opacity="0.28"/>
+  <circle cx="165.2" cy="200.5" r=".75" opacity="0.24"/>
+  <circle cx="16.2" cy="313.0" r=".75" opacity="0.31"/>
+  <circle cx="257.2" cy="11.5" r=".75" opacity="0.62"/>
+  <circle cx="108.3" cy="124.0" r=".75" opacity="0.14"/>
+  <circle cx="349.3" cy="236.5" r="1.9" opacity="0.66" fill="url(#light)"/>
+  <circle cx="200.3" cy="349.1" r=".75" opacity="0.38"/>
+  <circle cx="51.4" cy="47.6" r=".75" opacity="0.69"/>
+  <circle cx="292.4" cy="160.1" r=".75" opacity="0.17"/>
+  <circle cx="143.4" cy="272.6" r=".75" opacity="0.72"/>
+  <circle cx="384.5" cy="385.1" r=".75" opacity="0.45"/>
+  <circle cx="235.5" cy="83.6" r=".75" opacity="0.76"/>
+  <circle cx="86.5" cy="196.1" r=".75" opacity="0.19"/>
+  <circle cx="327.6" cy="308.7" r="1.9" opacity="0.79" fill="url(#light)"/>
+  <circle cx="178.6" cy="7.2" r=".75" opacity="0.51"/>
+  <circle cx="29.6" cy="119.7" r=".75" opacity="0.82"/>
+  <circle cx="270.6" cy="232.2" r=".75" opacity="0.55"/>
+  <circle cx="121.7" cy="344.7" r=".75" opacity="0.27"/>
+  <circle cx="362.7" cy="43.2" r=".75" opacity="0.58"/>
+  <circle cx="213.7" cy="155.8" r=".75" opacity="0.12"/>
+  <circle cx="64.8" cy="268.3" r=".75" opacity="0.61"/>
+  <circle cx="305.8" cy="380.8" r="1.9" opacity="0.34" fill="url(#light)"/>
+  <circle cx="156.8" cy="79.3" r=".75" opacity="0.65"/>
+  <circle cx="7.9" cy="191.8" r=".75" opacity="0.37"/>
+  <circle cx="248.9" cy="304.3" r=".75" opacity="0.68"/>
+  <circle cx="99.9" cy="2.8" r=".75" opacity="0.4"/>
+  <circle cx="341.0" cy="115.4" r=".75" opacity="0.71"/>
+  <circle cx="192.0" cy="227.9" r=".75" opacity="0.44"/>
+  <circle cx="43.0" cy="340.4" r=".75" opacity="0.75"/>
+  <circle cx="284.1" cy="38.9" r="1.9" opacity="0.47" fill="url(#light)"/>
+  <circle cx="135.1" cy="151.4" r=".75" opacity="0.32"/>
+  <circle cx="376.1" cy="263.9" r=".75" opacity="0.5"/>
+  <circle cx="227.2" cy="376.5" r=".75" opacity="0.81"/>
+  <circle cx="78.2" cy="75.0" r=".75" opacity="0.54"/>
+  <circle cx="319.2" cy="187.5" r=".75" opacity="0.26"/>
+  <circle cx="170.3" cy="300.0" r=".75" opacity="0.57"/>
+  <circle cx="21.3" cy="412.5" r=".75" opacity="0.29"/>
+</svg>

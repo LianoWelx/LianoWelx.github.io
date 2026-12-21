@@ -1,9 +1,26 @@
 (() => {
   const toggle = document.querySelector('.menu-toggle');
   const nav = document.getElementById('site-nav');
+  const header = document.querySelector('.site-header');
   const toc = document.querySelector('.toc-panel');
   const isExpanded = () => toggle.getAttribute('aria-expanded') === 'true';
   const closeMenu = () => toggle.setAttribute('aria-expanded', 'false');
+
+  // A single highlight moves between equal-width slots without measuring the header.
+  const items = Array.from(nav.querySelectorAll('a'));
+  function aimAt(link) {
+    const index = items.indexOf(link);
+    if (index < 0) nav.style.removeProperty('--over');
+    else nav.style.setProperty('--over', index);
+    nav.toggleAttribute('data-preview', index >= 0);
+  }
+  nav.addEventListener('pointerover', event => {
+    if (event.pointerType !== 'touch') aimAt(event.target.closest('a'));
+  });
+  nav.addEventListener('pointerleave', () => aimAt(nav.querySelector(':focus-visible')));
+  nav.addEventListener('focusin', event => aimAt(event.target));
+  nav.addEventListener('focusout', event => aimAt(event.relatedTarget));
+  window.addEventListener('pagehide', () => aimAt(null));
 
   toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(!isExpanded())));
   matchMedia('(max-width: 660px)').addEventListener('change', closeMenu);
@@ -50,11 +67,161 @@
   // Cross-document transitions need no click interception. Leave history gestures
   // to the browser and use a small content animation only on older engines.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const fine = matchMedia('(hover: hover) and (pointer: fine)');
+  // Only update the card under the pointer, at most once per painted frame.
+  document.querySelectorAll('.post-item, .term').forEach(card => {
+    let pending;
+    let x, y;
+    card.addEventListener('pointermove', event => {
+      if (event.pointerType === 'touch' || !fine.matches || reduced.matches) return;
+      x = event.clientX;
+      y = event.clientY;
+      if (pending) return;
+      pending = requestAnimationFrame(() => {
+        pending = null;
+        if (reduced.matches || !fine.matches) return;
+        const rect = card.getBoundingClientRect();
+        card.style.setProperty('--x', Math.round(x - rect.left) + 'px');
+        card.style.setProperty('--y', Math.round(y - rect.top) + 'px');
+      });
+    }, { passive: true });
+  });
+
   const nativeTransition = 'CSSViewTransitionRule' in window;
+  const root = document.documentElement;
+  const continuous = () => !root.dataset.motion || root.dataset.motion === 'silk';
+  const cardKey = 'jinghai-origin';
+  const loadOrigin = () => {
+    try { return JSON.parse(sessionStorage.getItem(cardKey)); } catch { return null; }
+  };
+  const saveOrigin = note => {
+    try { sessionStorage.setItem(cardKey, JSON.stringify(note)); } catch { /* Native links work without storage. */ }
+  };
+  function cardBounds(card) {
+    if (!card) return;
+    const rect = card.getBoundingClientRect();
+    if (rect.bottom <= 0 || rect.top >= innerHeight || !rect.width) return;
+    const radius = getComputedStyle(card).borderTopLeftRadius || '22px';
+    const inset = [rect.top, innerWidth - rect.right, innerHeight - rect.bottom, rect.left];
+    return 'inset(' + inset.map(n => Math.round(n) + 'px').join(' ') + ' round ' + radius + ')';
+  }
+  const findPost = path => Array.from(document.querySelectorAll('.post-link')).find(link => link.pathname === path);
+  const source = back && loadOrigin();
+  const isReaderFromList = source?.post === location.pathname && source?.list === back?.pathname;
+  // Keep the exact list offset for the in-article return link. Home, search,
+  // new tabs and browser history retain their own native scroll behaviour.
+  document.addEventListener('click', event => {
+    if (event.defaultPrevented || event.button || event.ctrlKey || event.metaKey ||
+        event.shiftKey || event.altKey) return;
+    const link = event.target.closest('a');
+    if (!link || link.target || link.hasAttribute('download') || link.origin !== location.origin) return;
+    if (link.matches('.post-link') && link.closest('.post-item')) {
+      const bounds = continuous() ? undefined : cardBounds(link.closest('.post-item'));
+      saveOrigin({ list: location.pathname, post: link.pathname, y: window.scrollY,
+        w: innerWidth, h: innerHeight, bounds, kind: 'open', time: Date.now() });
+    } else if (link === back && isReaderFromList) {
+      saveOrigin({ ...source, kind: 'close', time: Date.now() });
+    } else if (link.pathname !== location.pathname) {
+      saveOrigin(null);
+    }
+  });
+  const note = loadOrigin();
+  const fresh = note && Date.now() - note.time < 5000;
+  const returning = fresh && note.kind === 'close' && note.list === location.pathname && findPost(note.post);
+  function restoreOffset() {
+    if (!returning) return;
+    if (note.w === innerWidth && Number.isFinite(note.y)) {
+      window.scrollTo({ top: note.y, behavior: 'instant' });
+    } else returning.scrollIntoView({ block: 'center', behavior: 'instant' });
+    header?.classList.toggle('scrolled', window.scrollY > 22);
+  }
+  if (returning) {
+    saveOrigin(null);
+    if (!nativeTransition) restoreOffset();
+  }
+
+  function sectionDirection(path) {
+    const before = items.findIndex(item => item.pathname === path);
+    const after = items.findIndex(item => item.hasAttribute('aria-current'));
+    if (before < 0 || after < 0 || before === after) return 'page';
+    return after > before ? 'next' : 'previous';
+  }
+
+  // The photograph moves independently of the typography and the glass bar.
+  function matchPicture(transition, otherPage, entering) {
+    if (!transition || !otherPage || reduced.matches) return;
+    const path = new URL(otherPage).pathname;
+    if (path === location.pathname) return;
+    const link = findPost(path);
+    const record = loadOrigin();
+    const fromList = entering ? fresh && note.kind === 'open' && note.post === location.pathname && note.list === path
+      : isReaderFromList && record?.kind === 'close' && record.list === path;
+    const silk = continuous();
+    if (entering) {
+      // The mobile browser bar can change height during navigation. Silk
+      // uses live rectangles; only the old aperture needs an exact height.
+      const opening = fromList && note.w === innerWidth && (silk || note.h === innerHeight);
+      const closing = returning && returning === link;
+      let direction = opening ? 'open' : closing ? 'close' : 'page';
+      if (silk) {
+        if (direction === 'page') direction = sectionDirection(path);
+      } else {
+        const aperture = opening ? note.bounds : closing && cardBounds(link.closest('.post-item'));
+        if (aperture) root.style.setProperty('--card-window', aperture);
+        else direction = 'page';
+      }
+      root.dataset.trip = direction;
+    }
+    const art = fromList ? document.querySelector('.reader .post-art') : link?.querySelector('.post-art');
+    const rect = art?.getBoundingClientRect();
+    const visible = rect && rect.bottom > 0 && rect.top < innerHeight;
+    if (silk && header) header.style.viewTransitionName = 'site-bar';
+    if (visible && root.dataset.motion !== 'cinema') {
+      art.style.viewTransitionName = 'entry-art';
+      // Both pages use the same file, cropped differently. Fill the moving
+      // frame with one decoded source instead of blending the two crops.
+      if (entering && silk && ['open', 'close'].includes(root.dataset.trip)) {
+        const image = art.querySelector('img');
+        if (image?.naturalWidth && image.currentSrc) {
+          root.style.setProperty('--artwork', 'url(' + JSON.stringify(image.currentSrc) + ')');
+          root.dataset.artwork = '';
+        }
+      }
+    }
+    const clear = () => {
+      if (art) art.style.viewTransitionName = '';
+      if (silk && header) header.style.viewTransitionName = '';
+      if (entering) {
+        delete root.dataset.trip;
+        delete root.dataset.artwork;
+        root.style.removeProperty('--artwork');
+        root.style.removeProperty('--card-window');
+      }
+    };
+    transition.finished.then(clear, clear);
+  }
+  function skip(transition) {
+    if (!transition) return;
+    // Skipping a pending capture intentionally rejects its ready promise.
+    transition.ready?.catch(() => {});
+    transition.skipTransition();
+  }
   window.addEventListener('pageswap', event => {
     if (event.activation?.navigationType === 'traverse' || reduced.matches) {
-      event.viewTransition?.skipTransition();
+      skip(event.viewTransition);
+    } else matchPicture(event.viewTransition, event.activation?.entry?.url, false);
+  });
+  window.addEventListener('pagereveal', event => {
+    const activation = window.navigation?.activation;
+    if (activation?.navigationType === 'traverse') return;
+    // Replaying the cover already has its own entrance. Never layer a
+    // document transition on top when a preview restarts from the reader.
+    if (root.hasAttribute('data-cover')) {
+      skip(event.viewTransition);
+      return;
     }
+    if (returning && nativeTransition && !event.persisted) restoreOffset();
+    matchPicture(event.viewTransition, activation?.from?.url, true);
   });
   const marker = 'jinghai-title';
   function rememberArticle(event) {
@@ -63,6 +230,7 @@
     const link = event.target.closest('.post-link');
     if (!link || link.origin !== location.origin || link.target || link.hasAttribute('download')) return;
     const title = link.querySelector('.post-title');
+    if (!title) return;
     const { top, bottom } = title.getBoundingClientRect();
     if (bottom <= 0 || top >= innerHeight) return;
     try {
@@ -126,6 +294,7 @@
   function updateScroll() {
     frame = null;
     topLink.hidden = window.scrollY < 480;
+    header?.classList.toggle('scrolled', window.scrollY > 22);
     if (!progress) return;
     const height = document.documentElement.scrollHeight - window.innerHeight;
     const fraction = height > 0 ? Math.max(0, Math.min(window.scrollY / height, 1)) : 0;
