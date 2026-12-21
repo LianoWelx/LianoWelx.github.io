@@ -3,8 +3,11 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { once } = require('node:events');
-const { readFileSync } = require('node:fs');
+const { readFileSync, readdirSync } = require('node:fs');
 const { join } = require('node:path');
+const ejs = require('ejs');
+const paginator = require('hexo/dist/plugins/helper/paginator');
+const { url_for } = require('hexo-util');
 const { JSDOM } = require('jsdom');
 
 const origin = 'https://blog.example.org';
@@ -28,6 +31,7 @@ async function home(t, path, reduced = false) {
     doc.head.append(style);
   }
   win.matchMedia = query => ({ matches: reduced && query.includes('prefers-reduced-motion') });
+  win.scrollTo = () => {};
   win.HTMLElement.prototype.getBoundingClientRect = () => new win.DOMRect(10, 30, 240, 100);
   const animations = [];
   win.HTMLElement.prototype.animate = () => {
@@ -57,18 +61,70 @@ async function home(t, path, reduced = false) {
 test('只有首页载入进入博客的封面，文章默认返回列表并保留归档来源', t => {
   const doc = page(t, '/').document;
   assert.ok(doc.querySelector('a[href="#posts"][aria-label="进入博客"]'));
-  const assets = 'script[src="/js/cover.js"], link[href="/css/cover.css"]';
-  assert.equal(doc.querySelectorAll(assets).length, 2);
+  const assets = 'script[src^="/js/cover.js"], link[href^="/css/cover.css"], script[src^="/js/sea.js"]';
+  assert.equal(doc.querySelectorAll(assets).length, 3);
+  for (const asset of doc.querySelectorAll(assets)) {
+    assert.match(new URL(asset.href || asset.src).search, /^\?v=[a-f0-9]{12}$/);
+  }
   const path = doc.querySelector('main a[data-post-link]').pathname;
   for (const route of [path, '/archives/']) {
     assert.equal(page(t, route).document.querySelector('.cover, ' + assets), null);
   }
-  for (const from of [undefined, '/', '/archives/']) {
+  for (const from of [undefined, '/', '/archives/', '/index.html']) {
     const win = page(t, path, from && origin + from);
     win.matchMedia = () => ({ matches: false, addEventListener() {} });
     win.eval(read('js/jinghai.js'));
     const expected = from === '/archives/' ? from : '/#posts';
     assert.equal(win.document.querySelector('.return').href, origin + expected);
+  }
+});
+
+test('各页的站名和首页导航均直达文章列表', () => {
+  const output = join(__dirname, '../public');
+  const pages = readdirSync(output, { recursive: true }).filter(path => path.endsWith('index.html'));
+  assert.ok(pages.includes('index.html'));
+  for (const file of pages) {
+    const doc = JSDOM.fragment(readFileSync(join(output, file), 'utf8'));
+    const homeLink = [...doc.querySelectorAll('#site-nav a')].find(a => a.textContent.trim() === '首页');
+    assert.equal(homeLink?.getAttribute('href'), '/#posts', file + ' 首页');
+    assert.equal(doc.querySelector('.site-header a.brand')?.getAttribute('href'), '/#posts', file + ' 站名');
+  }
+});
+
+test('首页有唯一的文章列表入口锚点', t => {
+  assert.equal(page(t, '/').document.querySelectorAll('#posts').length, 1);
+});
+
+test('进入博客后再点击首页，仍停留在文章列表', async t => {
+  const { win, enter, animations, checkList } = await home(t, '/');
+  await enter();
+  for (const animation of animations) animation.finish();
+  checkList();
+  const count = animations.length;
+  win.document.querySelector('#site-nav a[aria-current="page"]').click();
+  // Same-fragment links do not fire hashchange. Let native link activation run.
+  await new Promise(resolve => win.setTimeout(resolve, 0));
+  assert.equal(win.location.href, origin + '/#posts');
+  assert.equal(animations.length, count);
+  checkList();
+});
+
+test('分页的上一页和页码 1 跳过开屏，归档分页保留自己的路径', () => {
+  // Exercise the real paginator even when the blog has only one page of posts.
+  const layout = readFileSync(join(__dirname, '../themes/jinghai/layout/_partial/list.ejs'), 'utf8');
+  for (const base of ['', 'archives/']) {
+    const page = { base, current: 2, total: 3, posts: [] };
+    const config = { url: origin, root: '/', pagination_dir: 'page' };
+    const html = ejs.render(layout, {
+      page, config, is_home: () => !base, url_for: url_for.bind({ page, config }),
+      paginator: paginator.bind({ page, config })
+    });
+    const links = [...JSDOM.fragment(html).querySelectorAll('.pagination a')];
+    const href = text => links.find(a => a.textContent.trim() === text)?.getAttribute('href');
+    const first = base ? '/archives/' : '/#posts';
+    assert.equal(href('上一页'), first);
+    assert.equal(href('1'), first);
+    assert.equal(href('下一页'), '/' + base + 'page/3/');
   }
 });
 
@@ -94,4 +150,55 @@ test('系统启用减少动态效果时点击即可阅读，无需等待动画',
   await enter();
   assert.equal(animations.length, 0);
   checkList();
+});
+
+test('海景只有一处在绘制，手动暂停、离开视区和系统减少动态均可停帧', async t => {
+  const win = page(t, '/');
+  const doc = win.document;
+  const root = doc.documentElement;
+  root.dataset.cover = 'open';
+  const cover = doc.querySelector('.cover-art canvas');
+  const scene = doc.querySelector('.seascape canvas');
+  const pause = doc.querySelector('.sea-toggle');
+  const motion = new win.EventTarget();
+  motion.matches = false;
+  win.matchMedia = query => query.includes('reduced-motion') ? motion : new win.EventTarget();
+  Object.defineProperty(doc, 'hidden', { value: false, configurable: true });
+  const frames = new Set();
+  let observe;
+  win.IntersectionObserver = class { constructor(fn) { observe = fn; } observe() {} };
+  win.ResizeObserver = class { observe() {} };
+  win.requestAnimationFrame = () => { const id = Symbol(); frames.add(id); return id; };
+  win.cancelAnimationFrame = id => frames.delete(id);
+  win.HTMLCanvasElement.prototype.getContext = () => ({
+    createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, setTransform() {}
+  });
+  for (const canvas of [cover, scene]) {
+    Object.defineProperties(canvas, { clientWidth: { value: 390 }, clientHeight: { value: 440 } });
+  }
+  win.eval(read('js/sea.js'));
+  observe([cover, scene].map(target => ({ target, isIntersecting: true })));
+  assert.equal(frames.size, 1);
+  assert.equal(cover.width, 390);
+  pause.click();
+  await Promise.resolve();
+  assert.equal(frames.size, 0);
+  assert.equal(win.localStorage.getItem('jinghai-still'), '1');
+  assert.equal(pause.getAttribute('aria-label'), '播放海景动效');
+  root.removeAttribute('data-cover');
+  await Promise.resolve();
+  assert.equal(frames.size, 0);
+  pause.click();
+  await Promise.resolve();
+  assert.equal(frames.size, 1);
+  assert.equal(scene.width, 390);
+  assert.equal(cover.width, 0);
+  observe([{ target: scene, isIntersecting: false }]);
+  assert.equal(frames.size, 0);
+  observe([{ target: scene, isIntersecting: true }]);
+  assert.equal(frames.size, 1);
+  motion.matches = true;
+  motion.dispatchEvent(new win.Event('change'));
+  assert.equal(frames.size, 0);
+  assert.equal(pause.hidden, true);
 });

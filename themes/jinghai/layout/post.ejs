@@ -11,7 +11,7 @@
     <% } %>
   </div>
   <header class="post-head">
-    <%- partial('_partial/meta', { post: page }) %>
+    <%- partial('_partial/meta', { post: page, listing: false }) %>
     <h1 class="post-title"><%= entry_info(page).title %></h1>
   </header>
   <div class="post-body"><%- page.content %></div>

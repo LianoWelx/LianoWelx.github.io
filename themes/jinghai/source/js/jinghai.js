@@ -30,8 +30,13 @@
   if (back && document.referrer) {
     const from = new URL(document.referrer);
     if (from.origin === location.origin && from.pathname !== location.pathname) {
-      if (from.pathname === '/') from.hash = 'posts';
-      back.href = from.href;
+      const home = new URL(back.href);
+      if (from.pathname === home.pathname || from.pathname === home.pathname + 'index.html') {
+        home.search = from.search;
+        back.href = home.href;
+      } else {
+        back.href = from.href;
+      }
     }
   }
 
@@ -45,10 +50,10 @@
     const link = event.target.closest('.post-link');
     if (!link || link.origin !== location.origin || link.target || link.hasAttribute('download')) return;
     const title = link.querySelector('.post-title');
-    const { left, top, bottom } = title.getBoundingClientRect();
+    const { top, bottom } = title.getBoundingClientRect();
     if (bottom <= 0 || top >= innerHeight) return;
     try {
-      sessionStorage.setItem(marker, JSON.stringify({ path: link.pathname, left, top, time: Date.now() }));
+      sessionStorage.setItem(marker, JSON.stringify({ path: link.pathname, top, time: Date.now() }));
     } catch { /* Storage is optional in private browsing. */ }
   });
 
@@ -63,21 +68,21 @@
     const title = document.querySelector('.reader .post-head .post-title');
     if (!title?.animate || reduced.matches || start?.path !== location.pathname ||
         Date.now() - start.time > 1800 || location.hash) return;
-    const rect = title.getBoundingClientRect();
-    const dx = start.left - rect.left, dy = start.top - rect.top;
+    // Keep the direction of travel without flying across the reader.
+    const dy = Math.max(-10, Math.min(10, start.top - title.getBoundingClientRect().top));
     title.animate([
-      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(.91)' },
-      { transform: 'none' }
-    ], { duration: 340, easing: 'cubic-bezier(.22, .78, .18, 1)' });
+      { opacity: .45, transform: 'translateY(' + dy + 'px)' },
+      { opacity: 1, transform: 'none' }
+    ], { duration: 320, easing: 'cubic-bezier(.22, .78, .18, 1)' });
   }
   enterArticle();
 
   // Prefetch only on intent, without delaying any click.
   const requested = new Set();
   function prefetch(event) {
-    const link = event.target.closest('a[data-post-link]');
+    const link = event.target.closest('a[data-post-link], #site-nav a, .site-header .brand, .return');
     if (!link || navigator.connection?.saveData || requested.has(link.href)) return;
-    if (link.origin !== location.origin) return;
+    if (link.origin !== location.origin || link.pathname === location.pathname) return;
     requested.add(link.href);
     const hint = document.createElement('link');
     hint.rel = 'prefetch';

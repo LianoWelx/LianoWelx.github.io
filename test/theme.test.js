@@ -172,7 +172,11 @@ test('只在刚从列表进入对应文章时衔接标题，减少动态效果�
     heading.animate = t.mock.fn(() => ({ cancel }));
     reader.eval(script);
     assert.equal(heading.animate.mock.callCount(), Number(mode === 'normal'), mode);
-    if (mode === 'normal') heading.animate.mock.calls[0].result.cancel();
+    if (mode === 'normal') {
+      const call = heading.animate.mock.calls[0];
+      assert.equal(call.arguments[0][0].transform, 'translateY(10px)');
+      call.result.cancel();
+    }
     if (mode !== 'private') assert.equal(reader.sessionStorage.length, 0);
     assert.ok(doc.querySelector('.post-body').textContent.trim());
     assert.equal(doc.querySelector('.menu-toggle').disabled, false);

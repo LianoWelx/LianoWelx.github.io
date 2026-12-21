@@ -1,8 +1,14 @@
 /* The cover is an ordinary link. A deep link or disabled JS opens the list directly. */
-html[data-cover] { overflow: hidden; }
-html[data-cover="open"] body > :not(.cover) { visibility: hidden; }
-html[data-cover="entering"] .cover { pointer-events: none; }
-html[data-cover="entering"] .cover :is(.brand, .enter) { opacity: 0; }
+html[data-cover="open"] { overflow: hidden; }
+html[data-cover="open"] body > :not(.cover, .sea-toggle) { visibility: hidden; }
+html[data-cover="entering"] .cover { pointer-events: none; transform-origin: 70% 50%; }
+html[data-cover="entering"] .cover-inner { opacity: 0; transform: translateY(-6px); }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-cover="entering"] .site-header { animation: nav-in .5s var(--ease) backwards; }
+  html[data-cover="entering"] main { animation: rise .42s .1s var(--ease) backwards; }
+  @keyframes nav-in { from { transform: translateY(-10px); opacity: 0; } }
+  @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
+}
 main:focus { outline: none; }
 .cover {
   position: fixed;
@@ -14,20 +20,46 @@ main:focus { outline: none; }
 }
 .cover, .cover:hover { color: var(--cover-title); }
 .cover:focus-visible { outline-offset: -5px; }
-.cover-art {
+button.sea-toggle {
   position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(90deg, #f2fafbcb, transparent 60%),
-              var(--cover-art) 90% center / cover no-repeat;
+  top: calc(var(--sky-height) * .82 - 58px);
+  right: max(var(--gutter), (100% - var(--content)) / 2);
+  z-index: 1;
+  isolation: isolate;
+  color: var(--ink);
+  background: transparent;
 }
+.sea-toggle::before {
+  content: "";
+  position: absolute;
+  inset: 5px;
+  border-radius: 50%;
+  z-index: -1;
+  background: var(--glass);
+  border: 1px solid var(--rim);
+  box-shadow: 0 4px 16px var(--shade);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  transition: transform .28s var(--ease);
+}
+.sea-toggle:hover::before { transform: scale(1.1); }
+button.sea-toggle .icon { --icon: url('../icons/pause.svg'); width: 15px; height: 15px; }
+html[data-still] .sea-toggle .icon { --icon: url('../icons/play.svg'); }
+html[data-cover] .sea-toggle {
+  position: fixed;
+  top: auto;
+  bottom: max(30px, env(safe-area-inset-bottom));
+  z-index: 11;
+}
+html[data-cover="entering"] .sea-toggle { visibility: hidden; }
 .cover-inner {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: center;
   align-items: flex-start;
-  width: min(88.6%, 1100px);
+  width: min(88.6%, var(--content));
+  transition: opacity .16s ease-out, transform .28s var(--ease);
   min-height: 100%;
   padding: max(74px, env(safe-area-inset-top)) 0 56px;
   margin: auto;
@@ -36,11 +68,9 @@ main:focus { outline: none; }
   position: absolute;
   top: max(16px, env(safe-area-inset-top));
   left: 0;
-  transition: opacity .15s;
 }
-.cover-copy { transform-origin: left top; width: fit-content; }
-.cover-title { font: 500 clamp(2rem, 4.1vw, 2.85rem)/1.2 var(--display); letter-spacing: -.035em; }
-.cover-title em { font-weight: 400; }
+.cover-copy { width: fit-content; }
+.cover-title { font: 500 clamp(2rem, 4.1vw, 2.75rem)/1.2 var(--display); letter-spacing: -.035em; }
 .cover-title b { color: var(--cover-accent); }
 .cover-copy p { margin-top: 13px; color: var(--cover-copy); font-size: .9rem; letter-spacing: .045em; }
 .enter {
@@ -49,48 +79,33 @@ main:focus { outline: none; }
   justify-content: center;
   gap: 14px;
   background: var(--cover-title);
+  box-shadow: 0 6px 30px var(--glow), inset 0 1px #fff5;
   color: var(--cover-bg);
   font-weight: 500;
   border-radius: 24px;
   min-height: 46px;
   padding: 0 21px;
   margin-top: clamp(20px, 5vh, 38px);
-  transition: opacity .15s, transform .25s var(--ease);
+  transition: transform .25s var(--ease), box-shadow .3s;
 }
+.enter:hover { box-shadow: 0 6px 42px var(--glow); transform: translateY(-2px); }
 .enter .icon { --icon: url('../icons/arrow-right.svg'); transition: transform .3s var(--ease); }
 .enter:hover .icon, .cover:focus-visible .icon { transform: translateX(4px); }
 .cover:active .enter { transform: scale(.97); }
-@media (prefers-color-scheme: dark) {
-  .cover-art {
-    --art-width: max(100vw, 225vh);
-    --art-width: max(100vw, 225dvh);
-    --fade: calc(100% - var(--art-width) * .632);
-    background: linear-gradient(90deg, #061417 var(--fade), #061417aa calc(var(--fade) + 9vw), transparent calc(var(--fade) + 29vw)),
-                var(--cover-art) right 42% / var(--art-width) auto no-repeat;
-  }
-}
 @media (max-aspect-ratio: 6/5) {
   .cover-inner { align-items: center; text-align: center; justify-content: space-between; padding-block: max(68px, 15svh) max(32px, 9svh); }
-  .cover-art {
-    --art-height: min(88vw, 56svh);
-    position: absolute;
-    top: 55%;
+  .cover .cover-art {
+    --sea-x: .86;
+    top: 54%;
     transform: translateY(-50%);
-    height: var(--art-height);
-    background: var(--cover-art) 87% center / cover no-repeat;
-    -webkit-mask-image: linear-gradient(transparent, black 20%, black 80%, transparent);
-    mask-image: linear-gradient(transparent, black 20%, black 80%, transparent);
+    height: min(119vw, 64svh);
+    -webkit-mask-image: linear-gradient(transparent, black 20%, black 76%, transparent);
+    mask-image: linear-gradient(transparent, black 20%, black 76%, transparent);
   }
+  html[data-cover] .sea-toggle { top: max(10px, env(safe-area-inset-top)); bottom: auto; }
   .cover-title { font-size: clamp(1.875rem, 8vw, 2.5rem); }
   .cover-copy p { font-size: .8125rem; letter-spacing: .02em; margin-top: 8px; }
   .cover .brand { top: max(10px, env(safe-area-inset-top)); }
-}
-@media (max-aspect-ratio: 6/5) and (prefers-color-scheme: dark) {
-  .cover-art {
-    --art-width: calc(var(--art-height) * 2.25);
-    background: linear-gradient(90deg, #061417 var(--fade), transparent calc(var(--fade) + 14vw)),
-                var(--cover-art) right 42% / var(--art-width) auto no-repeat;
-  }
 }
 @media (max-height: 440px) and (min-aspect-ratio: 6/5) {
   .cover-inner { padding-block: 48px 18px; }

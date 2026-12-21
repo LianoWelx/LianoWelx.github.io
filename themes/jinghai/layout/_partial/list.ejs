@@ -4,16 +4,21 @@
   const summary = info.description || truncate(strip_html(post.excerpt || post.content || '').trim(), { length: 110 });
 %>
   <article class="post-item">
-    <%- partial('_partial/meta', {post}) %>
+    <%- partial('_partial/meta', { post, listing: true }) %>
     <a class="post-link" data-post-link href="<%= url_for(post.path) %>">
       <h2 class="post-title"><%= info.title %></h2>
       <% if (summary) { %><p class="summary"><%= summary %></p><% } %>
-      <span class="icon icon-out" aria-hidden="true"></span>
+      <span class="post-arrow" aria-hidden="true"><span class="icon icon-out"></span></span>
     </a>
   </article>
 <% }) %>
 <% if (page.total > 1) { %>
   <nav class="pagination" aria-label="分页">
-    <%- paginator({prev_text: '上一页', next_text: '下一页', mid_size: 1, end_size: 1}) %>
+    <%
+      const links = paginator({prev_text: '上一页', next_text: '下一页', mid_size: 1, end_size: 1});
+      // Hexo links both “上一页” and page 1 to the bare root on page 2.
+      const root = url_for('/');
+    %>
+    <%- is_home() ? links.replaceAll('href="' + root + '"', 'href="' + root + '#posts"') : links %>
   </nav>
 <% } %>

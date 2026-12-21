@@ -1,6 +1,7 @@
 <%
+  const home = url_for('/') + '#posts';
   const nav = [
-    ['首页', '', is_home()],
+    ['首页', null, is_home()],
     ['归档', config.archive_dir + '/', is_archive()],
     ['分类', config.category_dir + '/', is_category() || page.type === 'categories'],
     ['标签', config.tag_dir + '/', is_tag() || page.type === 'tags']
@@ -16,38 +17,43 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#fafcfb" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0d1618" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef6f9" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#081519" media="(prefers-color-scheme: dark)">
   <title><%= title %></title>
   <link rel="canonical" href="<%= full_url_for(page.path) %>">
   <%- open_graph({ title, description: is_post() ? entry_info(page).description : config.description }) %>
   <link rel="icon" href="<%= url_for('images/favicon.svg') %>" type="image/svg+xml">
   <link rel="apple-touch-icon" href="<%= url_for('images/favicon-180x180.png') %>">
   <% if (is_home_first_page()) { %>
-    <link rel="stylesheet" href="<%= url_for('css/cover.css') %>">
-    <script src="<%= url_for('js/cover.js') %>"></script>
-    <link rel="preload" href="<%= url_for('images/jinghai-day.webp') %>" as="image" media="(prefers-color-scheme: light)" fetchpriority="high">
-    <link rel="preload" href="<%= url_for('images/jinghai.webp') %>" as="image" media="(prefers-color-scheme: dark)" fetchpriority="high">
+    <link rel="stylesheet" href="<%= theme_asset('css/cover.css') %>">
+    <script src="<%= theme_asset('js/cover.js') %>"></script>
+    <link rel="preload" href="<%= url_for('images/jinghai-dawn.webp') %>" as="image" media="(prefers-color-scheme: light)" fetchpriority="high">
+    <link rel="preload" href="<%= url_for('images/jinghai-moon.webp') %>" as="image" media="(prefers-color-scheme: dark)" fetchpriority="high">
+    <script defer src="<%= theme_asset('js/sea.js') %>"></script>
   <% } %>
-  <link rel="stylesheet" href="<%= url_for('css/jinghai.css') %>">
-  <link rel="stylesheet" href="<%= url_for('css/search.css') %>">
-  <script defer src="<%= url_for('js/jinghai.js') %>"></script>
-  <script defer src="<%= url_for('js/search.js') %>"></script>
+  <link rel="stylesheet" href="<%= theme_asset('css/jinghai.css') %>">
+  <link rel="stylesheet" href="<%= theme_asset('css/search.css') %>">
+  <script defer src="<%= theme_asset('js/jinghai.js') %>"></script>
+  <script defer src="<%= theme_asset('js/search.js') %>"></script>
 </head>
 <body id="top">
   <% if (is_home_first_page()) { %>
+    <div id="posts" class="seascape" aria-hidden="true"><canvas class="sea-light"></canvas></div>
     <a class="cover" href="#posts" aria-label="进入博客">
-      <span class="cover-art"></span>
+      <span class="cover-art" aria-hidden="true"><canvas class="sea-light"></canvas></span>
       <div class="cover-inner">
         <span class="brand"><span class="brand-mark"></span><%= theme.brand %></span>
         <div class="cover-copy"><%- partial('_partial/masthead', { cover: true }) %></div>
         <span class="enter">进入博客<span class="icon" aria-hidden="true"></span></span>
       </div>
     </a>
+    <button type="button" class="sea-toggle icon-button" aria-label="暂停海景动效" title="暂停海景动效" hidden>
+      <span class="icon" aria-hidden="true"></span>
+    </button>
   <% } %>
   <a class="skip" href="#main">跳到内容</a>
   <header class="site-header">
-    <a class="brand" href="<%= url_for('/') %>" aria-label="<%= config.title %> 首页">
+    <a class="brand" href="<%= home %>" aria-label="<%= config.title %> 首页">
       <span class="brand-mark" aria-hidden="true"></span><%= theme.brand %>
     </a>
     <button class="icon-button menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="导航菜单" type="button">
@@ -55,12 +61,12 @@
     </button>
     <nav id="site-nav" aria-label="主导航">
       <% for (const [label, path, active] of nav) { %>
-        <a href="<%= url_for('/' + path) %>" <%- active ? 'aria-current="page"' : '' %>><%= label %></a>
+        <a href="<%= path ? url_for('/' + path) : home %>" <%- active ? 'aria-current="page"' : '' %>><%= label %></a>
       <% } %>
     </nav>
     <button class="icon-button search-button" data-search-open aria-controls="site-search" aria-haspopup="dialog"
             aria-label="搜索文章" title="搜索文章 (Ctrl / ⌘ + K)" type="button">
-      <span class="icon icon-search" aria-hidden="true"></span>
+      <span class="icon icon-search" aria-hidden="true"></span><span class="search-label">搜索</span>
     </button>
   </header>
   <main id="main" tabindex="-1" class="<%= is_post() ? 'reader' : '' %>">
@@ -76,6 +82,6 @@
   </footer>
   <a class="back-top icon-button" href="#top" aria-label="返回顶部" hidden><span class="icon icon-up" aria-hidden="true"></span></a>
   <%- partial('_partial/search') %>
-  <noscript><style>.menu-toggle, .search-button { display: none } #site-nav { visibility: visible; max-height: none; opacity: 1 }</style></noscript>
+  <noscript><style>.menu-toggle, .search-button { display: none } #site-nav { visibility: visible; position: static; opacity: 1; transform: none }</style></noscript>
 </body>
 </html>
