@@ -1,4 +1,5 @@
 const crypto = require('crypto');
+const { parseCover } = require('./cover');
 
 const GITHUB_API = 'https://api.github.com';
 const API_VERSION = '2022-11-28';
@@ -150,7 +151,7 @@ function safeSlug(value) {
   return normalized.slice(0, 80) || 'post';
 }
 
-function createMarkdown(input) {
+function createMarkdown(input, cover) {
   const title = String(input.title || '').trim();
   const content = String(input.content || '').replace(/\r\n/g, '\n').trim();
   const description = String(input.description || '').trim();
@@ -158,12 +159,12 @@ function createMarkdown(input) {
   const tags = normalizeList(input.tags);
 
   if (title.length < 1 || title.length > 120) {
-    const error = new Error('Title must be 1-120 characters.');
+    const error = new Error('标题需要 1 到 120 个字符。');
     error.statusCode = 400;
     throw error;
   }
   if (content.length < 1 || content.length > 120000) {
-    const error = new Error('Content must be 1-120000 characters.');
+    const error = new Error('正文需要 1 到 120000 个字符。');
     error.statusCode = 400;
     throw error;
   }
@@ -175,6 +176,7 @@ function createMarkdown(input) {
     `title: ${yamlString(title)}`,
     `date: ${date}`,
     `description: ${yamlString(description)}`,
+    ...(cover ? [`cover: '${cover.src}'`] : []),
     'categories:',
     ...(categories.length ? categories.map((item) => `  - ${yamlString(item)}`) : ['  - "生活"']),
     'tags:',
@@ -216,17 +218,70 @@ async function findAvailablePostPath({ token, owner, repo, branch, datePrefix, s
     if (!sha) return path;
   }
 
-  const error = new Error('Unable to find an available post filename.');
+  const error = new Error('同名文章过多，请调整标题或文件名后重试。');
   error.statusCode = 409;
   throw error;
 }
 
+// Build both files on one immutable snapshot. The only visible write is the
+// final fast-forward, which fails if another author advanced the branch.
+async function publishWithImage({ owner, repo, branch, token, post, cover, author }) {
+  const base = `${GITHUB_API}/repos/${owner}/${repo}`;
+  const api = (endpoint, data, method = data ? 'POST' : 'GET') => githubJson(base + endpoint, {
+    method,
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(data)
+  });
+  const { commit: head } = await api('/branches/' + encodeURIComponent(branch));
+  const baseTree = head.commit.tree.sha;
+  if (!head.sha || !baseTree) throw new Error('Missing branch head or base tree.');
+  const snapshot = { owner, repo, token, branch: head.sha };
+  const imagePath = 'source' + cover.src;
+  const [path, existing, blob] = await Promise.all([
+    findAvailablePostPath({ ...snapshot, datePrefix: post.datePrefix, slug: post.slug }),
+    getContentSha({ ...snapshot, path: imagePath }),
+    api('/git/blobs', { content: cover.base64, encoding: 'base64' })
+  ]);
+  if (existing && existing !== blob.sha) {
+    throw Object.assign(new Error('封面文件与已有文件冲突，请重新选择封面。'), { statusCode: 409 });
+  }
+  const tree = await api('/git/trees', {
+    base_tree: baseTree,
+    tree: [
+      { path, mode: '100644', type: 'blob', content: post.markdown },
+      { path: imagePath, mode: '100644', type: 'blob', sha: blob.sha }
+    ]
+  });
+  const commit = await api('/git/commits', {
+    message: `Publish post: ${post.title}`, tree: tree.sha, parents: [head.sha], author, committer: author
+  });
+  try {
+    await api('/git/refs/heads/' + branch.split('/').map(encodeURIComponent).join('/'),
+      { sha: commit.sha, force: false }, 'PATCH');
+  } catch (error) {
+    if (![409, 422].includes(error.statusCode)) throw error;
+    throw Object.assign(new Error('发布分支已有更新或无法写入，图文尚未发布，请稍后重试。'), { statusCode: 409 });
+  }
+  return {
+    path,
+    commitSha: commit.sha,
+    commitUrl: commit.html_url,
+    contentUrl: `https://github.com/${owner}/${repo}/blob/${commit.sha}/${path.split('/').map(encodeURIComponent).join('/')}`
+  };
+}
+
 async function publishPost(input, user) {
+  const cover = parseCover(input.cover);
+  const post = createMarkdown(input, cover);
   const owner = requireEnv('GITHUB_OWNER');
   const repo = requireEnv('GITHUB_REPO');
   const branch = process.env.GITHUB_BRANCH || 'source';
   const token = await getInstallationToken();
-  const post = createMarkdown(input);
+  const author = {
+    name: user.name || user.login,
+    email: process.env.GITHUB_COMMITTER_EMAIL || 'actions@github.com'
+  };
+  if (cover?.base64) return publishWithImage({ owner, repo, branch, token, post, cover, author });
   const path = await findAvailablePostPath({
     token,
     owner,
@@ -246,14 +301,8 @@ async function publishPost(input, user) {
       branch,
       message: `Publish post: ${post.title}`,
       content: Buffer.from(post.markdown, 'utf8').toString('base64'),
-      committer: {
-        name: user.name || user.login,
-        email: process.env.GITHUB_COMMITTER_EMAIL || 'actions@github.com'
-      },
-      author: {
-        name: user.name || user.login,
-        email: process.env.GITHUB_COMMITTER_EMAIL || 'actions@github.com'
-      }
+      committer: author,
+      author
     })
   });
 

@@ -80,24 +80,37 @@ function requireMethod(req, res, allowed) {
 }
 
 async function readJsonBody(req, limitBytes = 256 * 1024) {
-  const chunks = [];
-  let total = 0;
-
-  for await (const chunk of req) {
-    total += chunk.length;
-    if (total > limitBytes) {
-      const error = new Error('Request body is too large.');
-      error.statusCode = 413;
-      throw error;
-    }
-    chunks.push(chunk);
+  function checkSize(bytes) {
+    if (bytes > limitBytes) throw Object.assign(new Error('Request body is too large.'), { statusCode: 413 });
   }
 
-  if (!chunks.length) return {};
-
+  // Vercel may have consumed the stream and exposed a lazy req.body. Check
+  // the original length too, since reserializing JSON drops whitespace.
+  checkSize(Number(req.headers?.['content-length']));
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    let body = req.body;
+    if (body === undefined) {
+      const chunks = [];
+      let total = 0;
+      for await (const chunk of req) {
+        total += Buffer.byteLength(chunk);
+        checkSize(total);
+        chunks.push(typeof chunk === 'string' ? Buffer.from(chunk) : chunk);
+      }
+      if (!chunks.length) return {};
+      body = Buffer.concat(chunks);
+    }
+    if (typeof body === 'string' || Buffer.isBuffer(body)) {
+      checkSize(Buffer.byteLength(body));
+      return JSON.parse(body.toString('utf8'));
+    }
+    if (!body || ![Object.prototype, null].includes(Object.getPrototypeOf(body))) {
+      throw new TypeError('Expected JSON object.');
+    }
+    checkSize(Buffer.byteLength(JSON.stringify(body)));
+    return body;
   } catch (error) {
+    if (error.statusCode === 413) throw error;
     error.statusCode = 400;
     error.publicMessage = 'Invalid JSON body.';
     throw error;

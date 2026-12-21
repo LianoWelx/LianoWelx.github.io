@@ -5,14 +5,15 @@
   <% if (!terms.length) { %><p class="empty">还没有<%= page.title %></p><% } %>
   <% terms.forEach(term => {
     const latest = term.posts.sort('date', -1).first();
-    const art = theme.entries?.[latest?.slug]?.artwork;
+    const artwork = theme.entries?.[latest?.slug]?.artwork;
+    const src = (latest?.cover && post_cover(latest.cover)) || (artwork && theme_asset(artwork));
   %>
     <a class="term" href="<%= url_for(term.path) %>">
       <span class="term-mark" aria-hidden="true"><span class="icon icon-<%= page.type %>"></span></span>
       <span class="term-info"><strong><%= term.name %></strong>
         <% if (latest) { %><span class="term-latest"><%= entry_info(latest).title %></span><% } %>
       </span>
-      <% if (art) { %><img src="<%= theme_asset(art) %>" alt="" loading="lazy" decoding="async"><% } %>
+      <% if (src) { %><img src="<%= src %>" alt="" loading="lazy" decoding="async"><% } %>
       <small><%= term.length %> 篇</small>
       <span class="icon icon-right" aria-hidden="true"></span>
     </a>

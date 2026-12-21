@@ -98,6 +98,16 @@
   }
   const findPost = path => Array.from(document.querySelectorAll('.post-link')).find(link => link.pathname === path);
   const source = back && loadOrigin();
+  // Some browsers omit the referring page. Recover only a recent click
+  // from this site's archive; never follow arbitrary stored URLs.
+  if (back && !document.referrer && source?.kind === 'open' && source.post === location.pathname &&
+      typeof source.list === 'string' && Date.now() - source.time < 5000) {
+    const archive = nav.querySelector('a[data-icon="archive"]');
+    if (archive && source.list.startsWith(archive.pathname)) {
+      const from = new URL(source.list, location.origin);
+      if (from.origin === location.origin && from.pathname.startsWith(archive.pathname)) back.href = from.pathname;
+    }
+  }
   const isReaderFromList = source?.post === location.pathname && source?.list === back?.pathname;
   // Keep the exact list offset for the in-article return link. Home, search,
   // new tabs and browser history retain their own native scroll behaviour.

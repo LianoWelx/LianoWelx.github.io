@@ -56,7 +56,7 @@ test('后台更新后接管后续请求，只清理旧后台缓存，离线可�
   assert.ok((await caches.keys()).includes('other-app'));
   assert.ok(!(await caches.keys()).includes('life-of-liano-admin-v1'));
   network.mock.mockImplementation(async () => { throw new Error('offline'); });
-  for (const route of ['/', '/admin', '/admin/', '/styles.css', '/app.js', '/markdown.js',
+  for (const route of ['/', '/admin', '/admin/', '/styles.css', '/app.js', '/markdown.js', '/covers.js', '/cover-picker.js',
     '/vendor/marked.min.js', '/vendor/purify.min.js', '/manifest.webmanifest', '/icon.svg']) {
     const canonical = route.startsWith('/admin') ? '/' : route;
     assert.equal(await (await visit(route)).text(), 'initial ' + origin + canonical);

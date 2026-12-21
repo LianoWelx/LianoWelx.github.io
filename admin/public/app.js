@@ -18,6 +18,12 @@
   let countPending = false;
   let resumeWriting = false;
   let composing = false;
+  let savedCover = null;
+  const cover = window.createCoverPicker(() => {
+    changed({ target: $('coverButton') });
+    saveDraft();
+    if (form.dataset.mode !== 'edit') updatePreview();
+  });
 
   function status(message = '', kind = 'info') {
     $('notice').hidden = !message;
@@ -34,12 +40,13 @@
     return value.split(/[,，\n]/).map(s => s.trim()).filter(Boolean);
   }
 
-  function payload() {
+  function payload(includeCover = true) {
     const data = values();
+    if (includeCover && cover.value) data.cover = cover.value;
     return { ...data, tags: split(data.tags), categories: split(data.categories) };
   }
 
-  function renderHeader(post) {
+  function renderHeader(post, previous) {
     const header = document.createElement('header');
     const name = document.createElement('h1');
     name.textContent = post.title.trim() || '未命名文章';
@@ -54,6 +61,7 @@
     meta.textContent = '分类  ' + (post.categories.join('、') || '生活') +
       '　·　标签  ' + (post.tags.join('、') || '生活');
     header.append(meta);
+    cover.addTo(header, previous);
     return header;
   }
 
@@ -61,7 +69,7 @@
     if (!previewDirty || composing || publishing) return;
     const scroll = preview.scrollTop;
     const post = payload();
-    const header = renderHeader(post);
+    const header = renderHeader(post, preview.firstChild);
     // A title or tag edit should not parse, sanitize and lay out the entire
     // article again. Keep the existing body and its selection in place.
     if (!markdownDirty) preview.firstChild.replaceWith(header);
@@ -116,12 +124,22 @@
     if (!draftKey || published || publishing) return;
     const data = values();
     if (countPending) count(data.content);
-    dirty = fields.some(key => data[key]);
+    dirty = !!cover.value || fields.some(key => data[key]);
     try {
       if (dirty) sessionStorage.setItem(draftKey, JSON.stringify(data));
       else sessionStorage.removeItem(draftKey);
+      // Keep large image data out of the per-keystroke draft write.
+      if (savedCover !== cover.value) {
+        if (cover.value) sessionStorage.setItem(draftKey + ':cover', JSON.stringify(cover.value));
+        else sessionStorage.removeItem(draftKey + ':cover');
+        savedCover = cover.value;
+      }
       $('draft').textContent = dirty ? '已暂存到当前标签页' : '新建文章';
     } catch {
+      if (savedCover !== cover.value) {
+        try { sessionStorage.removeItem(draftKey + ':cover'); } catch { /* Storage blocked. */ }
+        savedCover = null;
+      }
       $('draft').textContent = '暂存不可用';
     }
   }
@@ -134,6 +152,8 @@
         for (const key of fields) {
           if (typeof saved[key] === 'string') form.elements.namedItem(key).value = saved[key];
         }
+        cover.restore(JSON.parse(sessionStorage.getItem(draftKey + ':cover')));
+        savedCover = cover.value;
         dirty = true;
         $('draft').textContent = '已恢复草稿';
       }
@@ -144,7 +164,11 @@
 
   function clearDraft() {
     clearTimeout(timer);
-    try { sessionStorage.removeItem(draftKey); } catch { /* Storage may be blocked. */ }
+    try {
+      sessionStorage.removeItem(draftKey);
+      sessionStorage.removeItem(draftKey + ':cover');
+    } catch { /* Storage may be blocked. */ }
+    savedCover = null;
     dirty = false;
   }
 
@@ -205,7 +229,7 @@
 
   function review(event) {
     event.preventDefault();
-    if (!draftKey || publishing || published || $('publishDialog').open || $('settings').open) return;
+    if (!draftKey || publishing || published || $('publishDialog').open || $('settings').open || $('coverDialog').open) return;
     content.blur();
     for (const field of [title, content]) {
       if (!field.value.trim() || field.value.length > field.maxLength) {
@@ -216,7 +240,7 @@
         return;
       }
     }
-    const post = payload();
+    const post = payload(false);
     if (post.tags.length > 12 || post.categories.length > 12) {
       status('分类和标签各最多 12 个，请在文章设置中调整。', 'error');
       return;
@@ -341,6 +365,11 @@
   }
 
   form.addEventListener('input', changed);
+  form.addEventListener('reset', () => {
+    cover.restore(null);
+    preview.replaceChildren();
+    $('review').replaceChildren();
+  });
   form.addEventListener('compositionstart', () => {
     composing = true;
     clearTimeout(timer);

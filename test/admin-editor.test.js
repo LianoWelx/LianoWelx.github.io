@@ -14,7 +14,7 @@ const post = {
 };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
 
-async function editor(t, { authenticated = true, publish, mobile = false } = {}) {
+async function editor(t, { authenticated = true, publish, mobile = false, saved } = {}) {
   const log = new VirtualConsole();
   const errors = [];
   // jsdom cannot reload the document after a successful logout.
@@ -59,7 +59,10 @@ async function editor(t, { authenticated = true, publish, mobile = false } = {})
     fragment.append(text);
     return fragment;
   };
-  window.eval(asset('app.js'));
+  if (saved) {
+    for (const [key, value] of Object.entries(saved)) window.sessionStorage.setItem(key, value);
+  }
+  for (const script of ['covers.js', 'cover-picker.js', 'app.js']) window.eval(asset(script));
   await tick();
 
   function write(fields = post) {
@@ -307,4 +310,145 @@ test('发布失败时展示错误，文章内容保留并允许再次提交', as
   assert.ok(get('status').textContent.includes(message));
   assert.deepEqual(values(), post);
   assert.equal(get('publishButton').disabled, false);
+});
+
+test('手机随机配图不连选同一张，完成、预览、确认发布和草稿恢复使用同一张图', async t => {
+  const { doc, get, write, calls } = await editor(t, { mobile: true });
+  write();
+  get('coverButton').click();
+  assert.ok(get('coverDialog').open);
+  assert.equal(get('coverGallery').children.length, 6);
+  get('coverShuffle').click();
+  const first = get('coverSample').src;
+  get('coverShuffle').click();
+  const next = get('coverSample').src;
+  assert.notEqual(first, next);
+  const preset = get('coverGallery').querySelector('[aria-pressed=true]').dataset.id;
+  get('coverApply').click();
+  get('previewButton').click();
+  assert.equal(get('preview').querySelector('img').src, next);
+  assert.equal(get('titleCover').src, next);
+  get('coverButton').click();
+  get('coverClear').click();
+  get('coverDialog').querySelector('[data-dismiss]').click();
+  assert.equal(get('titleCover').src, next);
+  assert.equal(calls.length, 1);
+  const restored = await editor(t, {
+    saved: { ...doc.defaultView.sessionStorage }, publish: () => json({ ok: true }, 201)
+  });
+  const r = restored.get;
+  assert.equal(r('titleCover').src, next);
+  r('publishButton').click();
+  assert.equal(r('review').querySelector('img').src, next);
+  r('confirmPublish').click();
+  await tick();
+  assert.deepEqual(JSON.parse(restored.submissions()[0].body).cover, { preset });
+  assert.equal(restored.doc.defaultView.sessionStorage.length, 0);
+  r('newPost').click();
+  assert.ok(r('titleCover').hidden);
+  assert.ok(!r('titleCover').hasAttribute('src'));
+});
+
+test('手机随机配图每轮看完图库再重复，跨轮不连续显示同一张', async t => {
+  const { get, doc } = await editor(t, { mobile: true });
+  doc.defaultView.Math.random = () => 0;
+  get('coverButton').click();
+  const n = get('coverGallery').childElementCount;
+  let previous;
+  for (let batch = 0; batch < 2; batch++) {
+    const seen = new Set();
+    for (let k = 0; k < n; k++) {
+      get('coverShuffle').click();
+      const current = get('coverSample').src;
+      assert.notEqual(current, previous);
+      seen.add(current);
+      previous = current;
+      if (k === 2) {
+        get('coverApply').click();
+        get('coverButton').click();
+      }
+    }
+    assert.equal(seen.size, n);
+  }
+});
+
+test('移除图库配图后不提交 cover，也不残留封面暂存', async t => {
+  const { doc, get, write, submissions } = await editor(t, { publish: () => json({ ok: true }, 201) });
+  write();
+  get('coverButton').click();
+  get('coverGallery').firstChild.click();
+  get('coverApply').click();
+  get('coverButton').click();
+  get('coverClear').click();
+  get('coverApply').click();
+  assert.equal(doc.defaultView.sessionStorage.getItem('liano-writing:author:cover'), null);
+  get('publishButton').click();
+  assert.equal(get('review').querySelector('img'), null);
+  get('confirmPublish').click();
+  await tick();
+  assert.equal('cover' in JSON.parse(submissions()[0].body), false);
+});
+
+test('手机相册解码失败时使用图片元素，以正确的竖屏比例压缩，确认前不上传', async t => {
+  const { doc, get, calls, write, submissions } = await editor(t, { mobile: true, publish: () => json({ok:true}, 201) });
+  const win = doc.defaultView;
+  write();
+  get('coverButton').click();
+  win.createImageBitmap = async () => { throw new Error('Unsupported bitmap'); };
+  const decode = t.mock.fn(async function () { this.width = 3024; this.height = 4032; });
+  win.HTMLImageElement.prototype.decode = decode;
+  const draw = t.mock.fn();
+  win.HTMLCanvasElement.prototype.getContext = () => ({ fillRect() {}, drawImage: draw });
+  win.HTMLCanvasElement.prototype.toBlob = function (resolve, type) {
+    resolve(new win.Blob([Uint8Array.from([255,216,255,217])], {type}));
+  };
+  const input = get('coverFile');
+  const photo = new win.File(['mock'], 'photo.jpg', { type: 'image/jpeg' });
+  Object.defineProperty(input, 'files', { value: [photo] });
+  input.dispatchEvent(new win.Event('change'));
+  assert.ok(get('coverApply').disabled);
+  for (let i = 0; i < 20 && get('coverApply').disabled; i++) await tick();
+  assert.equal(decode.mock.callCount(), 1);
+  assert.deepEqual(Array.from(draw.mock.calls[0].arguments).slice(1), [0, 0, 1440, 1920]);
+  assert.ok(!get('coverApply').disabled);
+  get('coverApply').click();
+  assert.equal(calls.length, 1);
+  const thumb = get('titleCover').src;
+  assert.match(thumb, /^data:image\/jpeg;base64,/);
+  get('publishButton').click();
+  assert.equal(submissions().length, 0);
+  get('confirmPublish').click();
+  await tick();
+  assert.deepEqual(JSON.parse(submissions()[0].body).cover, {jpeg: thumb});
+});
+
+test('拒绝非图片和过大的文件，不修改已选封面；过期的图片处理结果不覆盖新选择', async t => {
+  const { doc, get, calls } = await editor(t);
+  const win = doc.defaultView;
+  const drop = async file => {
+    const event = new win.Event('drop', { cancelable: true });
+    event.dataTransfer = {files: [file]};
+    get('coverStage').dispatchEvent(event);
+    assert.ok(event.defaultPrevented);
+    await tick();
+  };
+  get('coverButton').click();
+  get('coverGallery').lastChild.click();
+  const old = get('coverSample').src;
+  await drop({ type: 'image/svg+xml', size: 42 });
+  assert.match(get('coverNote').textContent, /请选择/);
+  await drop({ type: 'image/jpeg', size: 21 * 1024 * 1024 });
+  assert.match(get('coverNote').textContent, /20 MB/);
+  assert.equal(get('coverSample').src, old);
+  let fail;
+  win.createImageBitmap = () => new Promise((resolve, reject) => { fail = reject; });
+  await drop({ type: 'image/jpeg', size: 20000 });
+  assert.ok(get('coverApply').disabled);
+  get('coverShuffle').click();
+  fail(new Error('cancelled'));
+  await tick();
+  assert.ok(!get('coverApply').disabled);
+  assert.ok(!get('coverNote').classList.contains('error'));
+  assert.notEqual(get('coverSample').src, old);
+  assert.equal(calls.length, 1);
 });

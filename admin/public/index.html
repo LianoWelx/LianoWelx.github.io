@@ -15,6 +15,8 @@
   <script defer src="/vendor/marked.min.js"></script>
   <script defer src="/vendor/purify.min.js"></script>
   <script defer src="/markdown.js"></script>
+  <script defer src="/covers.js"></script>
+  <script defer src="/cover-picker.js"></script>
   <script defer src="/app.js"></script>
 </head>
 <body>
@@ -54,6 +56,7 @@
     <section id="editorShell" hidden aria-label="文章编辑器">
       <form id="postForm" data-mode="edit" autocomplete="off" novalidate>
         <div class="landscape title-area">
+          <img id="titleCover" alt="" hidden>
           <textarea id="title" name="title" rows="1" enterkeyhint="next" maxlength="120" placeholder="文章标题" aria-label="文章标题" required></textarea>
           <div class="byline"><span id="count">0 字</span><span id="draft" title="草稿保留在当前标签页，关闭标签页或退出登录后清除">新建文章</span></div>
         </div>
@@ -63,6 +66,11 @@
             <button id="previewButton" type="button" data-mode="preview" aria-pressed="false"><i class="eye"></i>预览</button>
             <button id="splitButton" type="button" data-mode="split" aria-pressed="false"><i class="columns"></i>分屏</button>
           </div>
+          <button type="button" id="coverButton" aria-label="文章封面" aria-haspopup="dialog" aria-controls="coverDialog" title="文章封面">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="19" height="17" rx="4"/><circle cx="8" cy="9" r="1.6"/><path d="m3 17 4-4 3 3 6-6 5 5"/>
+            </svg><span>封面</span>
+          </button>
           <button type="button" id="settingsButton" aria-label="文章设置" aria-haspopup="dialog" title="文章设置"><i class="sliders"></i><span>文章设置</span></button>
           <button type="submit" class="solid" id="publishButton" aria-haspopup="dialog"><i class="send"></i>发布</button>
         </div>
@@ -84,6 +92,37 @@
           <article id="preview" aria-label="文章预览" tabindex="0" inert></article>
         </div>
 
+        <dialog id="coverDialog" aria-labelledby="coverHeading">
+          <div class="dialog-head"><h2 id="coverHeading">文章封面</h2>
+            <button type="button" aria-label="取消选择" data-dismiss autofocus><i class="close"></i></button>
+          </div>
+          <div class="cover-fields">
+            <input type="file" id="coverFile" accept="image/jpeg,image/png,image/webp" aria-label="选择本地图片" hidden>
+            <button type="button" id="coverStage" aria-label="选择图片" aria-describedby="coverNote">
+              <span id="coverPrompt">
+                <svg width="31" height="31" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 19v5a3 3 0 0 0 3 3h18a3 3 0 0 0 3-3v-5M16 21V4m-7 7 7-7 7 7"/></svg>
+                <strong>选择或拖入图片</strong>
+                <small>JPG、PNG 或 WebP，最大 20 MB</small>
+              </span>
+              <img id="coverSample" alt="" hidden>
+            </button>
+            <div class="cover-tools">
+              <button type="button" id="coverUpload">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 15v3q0 2 2 2h12q2 0 2-2v-3M12 15V3m-5 5 5-5 5 5"/></svg>上传图片
+              </button>
+              <button type="button" id="coverShuffle">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h2c5 0 8 12 13 12h3m-3-3 3 3-3 3M3 18h2c2 0 3-2 4-3.2M15 9c1-2 2-3 4-3h2m-3-3 3 3-3 3"/></svg>随机配图
+              </button>
+            </div>
+            <div class="cover-legend"><strong>静海图库</strong><span id="coverName" aria-live="polite"></span></div>
+            <div id="coverGallery" role="group" aria-label="静海图库"></div>
+            <p class="hint" id="coverNote" role="status"></p>
+          </div>
+          <div class="dialog-actions">
+            <button type="button" id="coverClear">不使用封面</button>
+            <button type="button" class="solid" id="coverApply">完成</button>
+          </div>
+        </dialog>
         <dialog id="settings" aria-labelledby="settingsTitle">
           <div class="dialog-head"><h2 id="settingsTitle">文章设置</h2>
             <button type="button" aria-label="关闭设置" data-dismiss autofocus><i class="close"></i></button>

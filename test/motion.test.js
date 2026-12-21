@@ -259,6 +259,25 @@ test('手机地址栏收起或展开，仅高度变化仍衔接文章配图',asy
   }
 });
 
+test('手机隐藏来源时，正文返回只恢复刚刚打开该文章的站内归档', t => {
+  const active = { list: '/archives/2026/12/', kind: 'open', post: '/note/', time: Date.now() };
+  for (const [record, expected] of [
+    [active, active.list],
+    [{ ...active, list: '//other.example/archives/' }, '/#posts'],
+    [{ ...active, list: '/archives/../other/' }, '/#posts'],
+    [{ ...active, time: Date.now() - 6000 }, '/#posts'],
+    [{ ...active, post: '/else/' }, '/#posts']
+  ]) {
+    const { win } = page(t, '/note/');
+    const doc = win.document;
+    doc.querySelector('nav').innerHTML = '<a data-icon="archive" href="/archives/">归档</a>';
+    doc.querySelector('main').innerHTML = '<a class="return" href="/#posts">返回</a>';
+    win.sessionStorage.setItem('jinghai-origin', JSON.stringify(record));
+    win.eval(script('jinghai'));
+    assert.equal(doc.querySelector('.return').href, win.location.origin + expected);
+  }
+});
+
 test('点首页不沿用返回位置，改变宽度后返回定位到卡片，旧记录和过期点击不触发回位', async t => {
   const initial = travelPage(t);
   initial.link.click();

@@ -162,7 +162,7 @@ main, #editorShell, #postForm, .writing { min-height: 0; flex: 1; display: flex;
   height: var(--band);
   background: linear-gradient(112deg, var(--surface), var(--sky) 68%);
 }
-.title-area::before {
+.title-area::before, #titleCover {
   content: "";
   position: absolute;
   z-index: -1;
@@ -172,6 +172,8 @@ main, #editorShell, #postForm, .writing { min-height: 0; flex: 1; display: flex;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 46%);
   mask-image: linear-gradient(90deg, transparent, #000 46%);
 }
+.title-area:has(#titleCover:not([hidden]))::before { display: none; }
+#titleCover { height: 100%; object-fit: cover; background: var(--sky); }
 #title { width: 60%; font: 570 clamp(1.25rem, 2.2vw, 1.625rem)/1.45 var(--font); min-height: 1.45em; max-height: 2.9em; }
 #title::placeholder { color: var(--ink); opacity: .77; }
 .byline { color: var(--soft); font-size: .8125rem; margin-top: 8px; gap: 0; }
@@ -192,7 +194,10 @@ main, #editorShell, #postForm, .writing { min-height: 0; flex: 1; display: flex;
 [data-mode=split] .modes::before { transform: translateX(200%); }
 .modes button { color: var(--soft); min-height: 36px; padding: 0; width: 90px; }
 .modes button[aria-pressed=true] { color: var(--ink); font-weight: 540; }
-#settingsButton { color: var(--soft); }
+#settingsButton, #coverButton { color: var(--soft); }
+#coverButton.has-cover { color: var(--accent); background: color-mix(in srgb, var(--accent) 9%, transparent); }
+#coverButton:hover { background-color: var(--tint); }
+.article-cover { width: 100%; aspect-ratio: 2.35; border-radius: 15px; object-fit: cover; display: block; margin-top: 16px; }
 
 /* Superimposed panes keep the textarea, its selection and both scroll positions alive. */
 .panes { display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); flex: 1; min-height: 0; overflow: hidden; }
@@ -248,16 +253,69 @@ dialog input, dialog textarea { background: var(--bg); border: 1px solid var(--l
 dialog p { margin-top: 10px; color: var(--soft); }
 #review { margin-top: 18px; }
 #review h1 { font-size: 1.125rem; }
-#settings {
+#settings, #coverDialog {
   --pad: 26px;
   flex-direction: column;
   overflow: hidden;
   padding: 0;
 }
-#settings[open] { display: flex; }
+#settings[open], #coverDialog[open] { display: flex; }
 .dialog-head { flex: none; padding: 20px var(--pad) 15px; border-bottom: 1px solid var(--line); }
 .settings-fields { overflow: auto; padding: 0 var(--pad) 20px; scroll-padding-block: 12px; overscroll-behavior: contain; }
-#settings .dialog-actions { flex: none; padding: 14px var(--pad) 18px; border-top: 1px solid var(--line); margin: 0; }
+#settings .dialog-actions, #coverDialog .dialog-actions { flex: none; padding: 14px var(--pad) 18px; border-top: 1px solid var(--line); margin: 0; }
+#coverDialog { width: min(524px, 92vw); }
+#coverDialog .dialog-actions { justify-content: space-between; }
+#coverDialog .solid { min-width: 102px; }
+.cover-fields { padding: 18px var(--pad) 14px; overflow: auto; overscroll-behavior: contain; }
+#coverClear { color: var(--soft); margin-left: -10px; }
+#coverStage {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 2.52; padding: 0;
+  position: relative; overflow: hidden; border-radius: 16px; background: var(--sky);
+}
+#coverStage > * { pointer-events: none; }
+#coverStage.dragover { outline: 2px solid var(--accent); }
+#coverStage[aria-busy=true] { opacity: .65; }
+#coverPrompt {
+  position: absolute; inset: 0; background: linear-gradient(135deg, var(--sky), var(--tint));
+  display: grid; justify-items: center; align-content: center; gap: 4px;
+}
+#coverPrompt::after { position: absolute; content: ""; inset: 6px; border: 1px dashed color-mix(in srgb,var(--soft) 38%, transparent); border-radius: 12px; }
+#coverPrompt svg { color: var(--accent); margin-bottom: 3px; }
+#coverPrompt strong, .cover-legend strong { font-weight: 560; }
+#coverPrompt small, #coverName { font-size: .75rem; color: var(--soft); }
+#coverSample, #coverGallery img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover-tools, .cover-legend { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cover-tools { margin-top: 12px; }
+.cover-tools button { flex: 1; padding-inline: 6px; font-size: .875rem; font-weight: 500; background: var(--tint); }
+#coverShuffle { background: color-mix(in srgb, var(--accent) 10%, transparent); color: var(--accent); }
+.cover-legend { margin: 19px 0 10px; }
+#coverGallery { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+#coverGallery button {
+  position: relative; background: var(--tint); aspect-ratio: 1.95; padding: 0;
+  border-radius: 12px; overflow: hidden;
+}
+#coverGallery [aria-pressed=true] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent); }
+#coverGallery [aria-pressed=true]::after {
+  content: "✓"; position: absolute; right: 6px; bottom: 6px; color: #fff;
+  background: var(--button); border-radius: 50%; width: 20px; line-height: 20px; font-size: 13px;
+  box-shadow: 0 0 0 1.5px #fffe;
+}
+#coverNote { margin-top: 14px; }
+#coverNote.error { color: var(--danger); }
+@media (min-width: 761px) and (max-height: 765px) {
+  #coverDialog { max-height: min(94dvh, var(--visible-height, 100dvh) - 16px); }
+  #coverStage { aspect-ratio: 2.85; }
+  .cover-fields { padding-block: 14px 12px; }
+  .cover-legend { margin-top: 14px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #coverGallery img { transition: transform .32s var(--ease); }
+  #coverGallery button:hover img { transform: scale(1.06); }
+}
+@media (min-width: 761px) and (max-width: 870px) {
+  #coverButton, #settingsButton { padding-inline: 8px; }
+  .modes button { width: 73px; }
+}
 
 @media (max-width: 760px) {
   :root { --inset: clamp(16px, 5.2vw, 28px); }
@@ -278,16 +336,16 @@ dialog p { margin-top: 10px; color: var(--soft); }
   .section-name { margin-left: 3px; padding-left: 10px; }
   .brand { font-size: 16px; }
   .mark { width: 26px; height: 26px; }
-  .down, #splitButton, .tools small, #settingsButton span { display: none; }
+  .down, #splitButton, .tools small, #settingsButton span, #coverButton span { display: none; }
   #postForm { border-radius: 20px 20px 0 0; }
   .bar { padding: 9px calc(var(--inset) - 4px); gap: 5px; }
   .modes::before { width: calc((100% - 6px) / 2); }
   .modes button { width: clamp(70px, 20vw, 90px); }
-  #settingsButton { width: 44px; padding: 0; }
+  #settingsButton, #coverButton { width: 42px; padding: 0; }
   #publishButton { padding-inline: 15px; }
   #title { font-size: 1.1875rem; width: 63%; }
   .title-area { --band: clamp(100px, 14svh, 126px); }
-  .title-area::before { width: min(50%, var(--band) * 2.68); background-position: right 46%; }
+  .title-area::before, #titleCover { width: min(50%, var(--band) * 2.68); background-position: right 46%; }
   .byline { font-size: .75rem; margin-top: 5px; }
   .writing { padding: 0; }
   #content, #preview { padding: 18px var(--inset) 30px; line-height: 1.85; }
@@ -315,10 +373,19 @@ dialog p { margin-top: 10px; color: var(--soft); }
     border-radius: 24px 24px 0 0;
   }
   #settings { --pad: var(--inset); }
+  #coverDialog { width: min(100%, 524px); --pad: var(--inset); }
+  #coverStage { min-height: 124px; }
+  #coverGallery button { aspect-ratio: 1.65; }
+  .article-cover { aspect-ratio: 2; }
   .dialog-head { padding-block: 16px 12px; }
-  #settings .dialog-actions { padding-block: 12px max(12px, env(safe-area-inset-bottom)); }
+  #settings .dialog-actions, #coverDialog .dialog-actions { padding-block: 12px max(12px, env(safe-area-inset-bottom)); }
   #settings .solid { width: 100%; }
   .notice { padding: 7px 12px; margin: 2px var(--inset) 8px; }
+}
+@media (max-width: 386px) {
+  .bar { gap: 3px; padding-inline: 10px; }
+  .modes button { width: 66px; }
+  #publishButton { padding-inline: 12px; }
 }
 @media (max-width: 359px) {
   .modes i, #publishButton i, .blog i { display: none; }
