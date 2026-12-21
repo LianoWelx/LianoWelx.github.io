@@ -1,0 +1,78 @@
+.search-bar .tide-orb {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  margin-inline: -6px -2px;
+  pointer-events: none;
+  background: radial-gradient(circle, #5ccaff18 24%, transparent 67%);
+}
+#site-search .tide-empty {
+  flex-direction: column;
+  justify-content: center;
+  padding: 19px 8px 15px;
+  gap: 9px;
+}
+.tide-drop {
+  width: 60px;
+  height: 65px;
+  position: relative;
+  pointer-events: none;
+}
+.tide-drop::before {
+  content: "";
+  position: absolute;
+  inset: auto 5px -2px;
+  height: 9px;
+  background: radial-gradient(ellipse, #03409140, transparent 69%);
+}
+.tide-jelly {
+  position: absolute;
+  inset: 5px 0 0;
+  display: grid;
+  place-items: center;
+}
+.tide-jelly::before {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 16% 56% 52% 55%;
+  transform: rotate(45deg);
+  background:
+    radial-gradient(ellipse 13% 7% at 25% 21%, #fff9, transparent),
+    radial-gradient(circle at 21% 47%, #fff 0.9px, transparent 1.5px),
+    radial-gradient(circle at 73% 22%, #cff 0.8px, transparent 1.4px),
+    radial-gradient(circle at 23% 73%, #fff 0.7px, transparent 1.2px),
+    radial-gradient(circle at 83% 57%, #cff 1px, transparent 1.6px),
+    radial-gradient(circle at 71% 88%, #28d8ff, transparent 43%),
+    radial-gradient(circle at 6% 38%, #8beaff, #316cee 46%, #14278b 72%, #1767d4);
+  box-shadow: inset 1px 1px 3px #e1ffffca, inset -1px -1px 2px #75ebffbf, 4px 4px 14px #115eec33;
+}
+.tide-jelly i {
+  display: flex;
+  gap: 9px;
+  margin-top: 3px;
+}
+.tide-jelly i::after, .tide-jelly i::before {
+  content: "";
+  width: 5px;
+  height: 10px;
+  background: #f3ffff;
+  border-radius: 100%;
+  box-shadow: 0 0 6px #80ffff99;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tide-live .tide-jelly { animation: tide-bob 3.6s ease-in-out infinite; }
+  .tide-live i::before, .tide-live i::after { animation: tide-blink 4.1s ease-in-out infinite; }
+}
+@keyframes tide-bob {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-5px) rotate(3deg); }
+}
+@keyframes tide-blink {
+  0%, 43%, 48%, 100% { transform: scaleY(1); }
+  45.5% { transform: scaleY(.08); }
+}
+@media (max-height: 455px) {
+  #site-search .tide-empty { flex-direction: row; padding: 3px; }
+  .tide-drop { transform: scale(.8); }
+}

@@ -1,0 +1,17 @@
+.post-art > .tide-pixels {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  image-rendering: pixelated;
+  user-select: none;
+  transition: transform .85s cubic-bezier(.2,.74,.16,1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .post-link:hover .tide-pixels { transform: scale(1.044); }
+}
+@media print, (prefers-reduced-motion: reduce) {
+  .post-art > .tide-pixels { display: none; }
+}
