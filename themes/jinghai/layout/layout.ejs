@@ -44,6 +44,10 @@
   <script defer blocking="render" src="<%= theme_asset('js/jinghai.js') %>"></script>
   <script defer src="<%= theme_asset('js/dock.js') %>"></script>
   <script defer src="<%= theme_asset('js/search.js') %>"></script>
+  <% for (const effect of ['goo', 'pixels', 'orb', 'lens']) { %>
+    <link rel="stylesheet" href="<%= theme_asset('css/' + effect + '.css') %>">
+    <script defer src="<%= theme_asset('js/' + effect + '.js') %>"></script>
+  <% } %>
 </head>
 <body id="top" class="<%= is_home_first_page() ? 'journal' : is_post() ? 'reading' : 'catalog' %>">
   <% if (is_home_first_page()) { %>

@@ -1,0 +1,125 @@
+#site-nav {
+  --fan-ink:light-dark(#efffff,#072939);
+  --fan-sea:light-dark(#13566b,#a3e6ec);
+  --fan-tip:light-dark(#238598,#d3fff9);
+  --fan-deep:light-dark(#0a425b,#77c3de);
+}
+.fan-shade {
+  position:fixed;z-index:4;inset:0;pointer-events:none;opacity:0;
+  background:radial-gradient(ellipse 360px 248px at 50% calc(100% - 108px),light-dark(#e6f2f9ee,#061421ed),transparent 99%);
+  transition:opacity .24s ease-out;
+}
+.fan-shade.visible {opacity:1;pointer-events:auto}
+@media (prefers-reduced-motion:reduce){.fan-shade{transition:none}}
+#site-nav .fan-trigger { z-index:3; }
+#site-nav .fan-trigger::before, #site-nav .fan-trigger::after { display:none; }
+#site-nav .fan-button, #tide-fan .fan-drop {
+  position:relative;
+  display:grid;
+  place-items:center;
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  color:var(--fan-ink);
+  background:radial-gradient(ellipse 82% 49% at 36% 3%, #fff4,transparent),
+    linear-gradient(148deg,var(--fan-tip) -15%,var(--fan-sea) 54%,var(--fan-deep));
+  box-shadow:inset 0 1px 1.2px #fff9,inset 1px 0 .8px #fff3,inset 0 -1.2px 1.2px #09263842,
+    0 1px 2px #03273c20,0 4px 16px -4px #04283559;
+  transition:transform .36s var(--settle);
+}
+#site-nav .fan-trigger .fan-button svg {
+  width:23px;
+  height:23px;
+  transform:none;
+  color:inherit;
+  transition:transform .48s cubic-bezier(.24,1.4,.25,1);
+}
+#site-nav .fan-trigger[aria-expanded=true] .fan-button svg { transform:rotate(45deg); }
+#site-nav .fan-trigger[aria-current] .fan-button::after {
+  position:absolute;
+  content:"";
+  inset:-3px;
+  border-radius:50%;
+  border:1px solid var(--lumen);
+}
+#site-nav .fan-trigger:active .fan-button { transform:scale(.88); }
+#site-nav[data-fan] :is(.dock-label,.nav-light) { visibility:hidden; }
+#tide-fan {
+  position:absolute;
+  left:50%;
+  top:50%;
+  width:0;
+  height:0;
+  z-index:2;
+  pointer-events:none;
+}
+html[data-cover] #tide-fan, #site-nav[data-tucked] #tide-fan, #tide-fan[hidden] {display:none}
+#tide-fan .fan-water {
+  position:absolute;
+  width:240px;
+  height:198px;
+  left:-120px;
+  top:-160px;
+  overflow:visible;
+  fill:var(--fan-sea);
+}
+#tide-fan .fan-drop {
+  position:absolute;
+  top:-24px;
+  left:-24px;
+  height:48px;
+  width:48px;
+  opacity:0;
+  pointer-events:auto;
+  transition:scale .28s var(--settle),color .2s;
+  background:linear-gradient(140deg,#fff3,transparent 42%,#ffffff08 75%,#fff3),
+    color-mix(in srgb,var(--fan-sea) 92%,transparent);
+  box-shadow:inset 0 1.4px 1px #fff9,inset 1px -.7px 1px #fff5,inset 0 -5px 10px #002b5224,
+    0 0 0 .7px var(--rim),0 2px 4px #0e2f4633,0 9px 22px -5px #021c3659;
+  outline-offset:4px;
+  -webkit-backdrop-filter:saturate(140%) blur(10px);
+  backdrop-filter:saturate(140%) blur(10px);
+}
+#tide-fan[inert] .fan-drop { pointer-events:none; }
+#tide-fan .fan-drop svg {
+  width:21px;
+  height:21px;
+  position:relative;
+  pointer-events:none;
+  transition:transform .36s var(--settle);
+}
+#tide-fan .solid {display:none}
+#tide-fan .fan-caption {
+  position:absolute;
+  bottom:calc(100% + 9px);
+  color:var(--ink);
+  background:var(--nav-glass);
+  box-shadow:var(--glass-edge);
+  white-space:nowrap;
+  pointer-events:none;
+  font:530 .78rem/1.4 var(--display);
+  padding:5px 10px;
+  border-radius:16px;
+  opacity:0;
+  transform:translateY(5px);
+  transition:opacity .15s,transform .24s var(--ease);
+}
+#tide-fan .fan-drop:is(:focus-visible,:hover) .fan-caption {opacity:1;transform:none;}
+@media(hover:hover) and (pointer:fine){
+  #site-nav .fan-trigger:hover:not(:active) .fan-button {transform:scale(1.07)}
+  #tide-fan .fan-drop:hover {scale:1.075}
+  #tide-fan .fan-drop:hover svg {transform:translateY(-1px) rotate(-6deg)}
+}
+#tide-fan .fan-drop:active {scale:.91}
+@media(max-height:460px){
+  #site-nav .fan-button {width:40px;height:40px;}
+}
+@media(prefers-reduced-motion:reduce){
+  #site-nav .fan-trigger .fan-button, #site-nav .fan-trigger .fan-button svg, #tide-fan * {transition:none!important}
+}
+@media(prefers-reduced-transparency:reduce), (pointer:coarse) {
+  #tide-fan .fan-drop {-webkit-backdrop-filter:none;backdrop-filter:none;background-color:var(--fan-sea)}
+}
+@media(forced-colors:active){
+  #site-nav .fan-button,#tide-fan .fan-drop {background:Canvas;color:CanvasText;border:1px solid ButtonText}
+}
