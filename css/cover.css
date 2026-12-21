@@ -1,19 +1,14 @@
 /* The cover is an ordinary link. A deep link or disabled JS opens the list directly. */
 html[data-cover="open"] { overflow: hidden; }
 html[data-cover="open"] body > :not(.cover, .sea-toggle) { visibility: hidden; }
-html[data-cover="entering"] .cover { pointer-events: none; transform-origin: 70% 50%; }
-html[data-cover="entering"] .cover-inner { opacity: 0; transform: translateY(-6px); }
-@media (prefers-reduced-motion: no-preference) {
-  html[data-cover="entering"] .site-header { animation: nav-in .5s var(--ease) backwards; }
-  html[data-cover="entering"] main { animation: rise .42s .1s var(--ease) backwards; }
-  @keyframes nav-in { from { transform: translateY(-10px); opacity: 0; } }
-  @keyframes rise { from { transform: translateY(12px); opacity: 0; } }
-}
+html[data-cover="entering"] .cover { pointer-events: none; }
+html[data-cover="entering"] .cover-inner { opacity: 0; }
 main:focus { outline: none; }
 .cover {
   position: fixed;
   z-index: 10;
   inset: 0;
+  width: 100vw; /* Keep the outgoing cover still when the list's scrollbar appears. */
   overflow: auto;
   background: var(--cover-bg);
   isolation: isolate;
@@ -35,11 +30,9 @@ button.sea-toggle {
   inset: 5px;
   border-radius: 50%;
   z-index: -1;
-  background: var(--glass);
+  background: color-mix(in srgb, var(--surface) 80%, transparent);
   border: 1px solid var(--rim);
   box-shadow: 0 4px 16px var(--shade);
-  -webkit-backdrop-filter: blur(12px);
-  backdrop-filter: blur(12px);
   transition: transform .28s var(--ease);
 }
 .sea-toggle:hover::before { transform: scale(1.1); }
@@ -59,7 +52,7 @@ html[data-cover="entering"] .sea-toggle { visibility: hidden; }
   justify-content: center;
   align-items: flex-start;
   width: min(88.6%, var(--content));
-  transition: opacity .16s ease-out, transform .28s var(--ease);
+  transition: opacity .13s ease-out;
   min-height: 100%;
   padding: max(74px, env(safe-area-inset-top)) 0 56px;
   margin: auto;
