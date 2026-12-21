@@ -1,5 +1,8 @@
 (() => {
   const dialog = document.getElementById('site-search');
+  const sheet = dialog.querySelector('.search-sheet');
+  const panel = dialog.querySelector('.search-panel');
+  const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)');
   const input = dialog.querySelector('#search-query');
   const status = dialog.querySelector('[role="status"]');
   const results = dialog.querySelector('#search-results');
@@ -9,6 +12,8 @@
   let latest;
   let loading = false;
   let opener;
+  let closing = false;
+  const effects = [];
 
   const normalize = text => text.normalize('NFKC').toLowerCase();
 
@@ -103,16 +108,78 @@
     }
   }
 
-  function open(trigger) {
-    if (!dialog.open) {
-      opener = trigger;
-      dialog.showModal();
+  function fitKeyboard() {
+    if (window.visualViewport && !closing) {
+      dialog.style.setProperty('--search-height', window.visualViewport.height + 'px');
     }
-    input.focus();
-    input.select();
-    load();
   }
 
+  function settle() {
+    for (const effect of effects.splice(0)) {
+      effect.onfinish = effect.oncancel = null;
+      effect.cancel();
+    }
+    const dismiss = closing;
+    closing = false;
+    dialog.removeAttribute('data-closing');
+    if (dismiss && dialog.open) dialog.close();
+  }
+
+  function transition(out) {
+    closing = out;
+    dialog.toggleAttribute('data-closing', out);
+    if (!sheet?.animate || reducedMotion?.matches) return settle();
+    // Reverse in place if the user changes their mind mid-flight.
+    if (effects.length) {
+      for (const effect of effects) effect.reverse();
+      return;
+    }
+
+    const button = opener?.matches('[data-search-open]') ? opener : document.querySelector('[data-search-open]');
+    const from = button?.getBoundingClientRect();
+    const to = dialog.getBoundingClientRect();
+    if (!from?.width || !from.height || !to.width || !to.height) return settle();
+
+    // Anchor at the top right so the path survives a change in results or keyboard height.
+    // The final surface is also the moving one. Cross-fading two backgrounds
+    // leaves a double contour, especially on a wide display.
+    const radius = getComputedStyle(dialog).borderTopRightRadius || '23px';
+    const options = { duration: out ? 250 : 360, direction: out ? 'reverse' : 'normal', fill: 'both' };
+    const surface = sheet.animate([
+      {
+        transform: `translate(${from.right - to.right}px, ${from.top - to.top}px)`,
+        scale: `${from.width / to.width} ${from.height / to.height}`,
+        borderRadius: '50%', opacity: 0
+      },
+      { opacity: 1, borderRadius: '48px', offset: .5 },
+      { transform: 'none', scale: '1 1', borderRadius: radius, opacity: 1 }
+    ], { ...options, easing: 'cubic-bezier(.2,.78,.2,1)' });
+    const content = panel.animate([
+      { opacity: 0 }, { opacity: 0, offset: .46, easing: 'ease-in-out' }, { opacity: 1 }
+    ], options);
+    effects.push(surface, content);
+    surface.onfinish = surface.oncancel = settle;
+  }
+
+  function dismiss() {
+    if (dialog.open && !closing) transition(true);
+  }
+
+  function open(trigger) {
+    const entering = !dialog.open || closing;
+    if (!dialog.open) {
+      opener = trigger;
+      window.visualViewport?.addEventListener('resize', fitKeyboard);
+      dialog.showModal();
+    }
+    input.focus({ preventScroll: true });
+    input.select();
+    load();
+    if (entering) transition(false);
+    fitKeyboard();
+  }
+
+  reducedMotion?.addEventListener?.('change', settle);
   document.querySelectorAll('[data-search-open]').forEach(button => {
     button.addEventListener('click', () => open(button));
   });
@@ -125,16 +192,16 @@
   });
   input.addEventListener('input', render);
   dialog.addEventListener('keydown', event => {
-    if (event.isComposing) return;
+    if (event.isComposing || closing) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      dialog.close();
+      dismiss();
     } else if (event.target === input && event.key === 'Enter') {
       event.preventDefault();
       // Let the keyboard event finish before the browser captures the page.
       const first = results.querySelector('a');
       if (first && !event.repeat) requestAnimationFrame(() => {
-        if (dialog.open && first.isConnected) first.click();
+        if (dialog.open && !closing && first.isConnected) first.click();
       });
     } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       const choices = [input, ...dialog.querySelectorAll('.search-list a')];
@@ -150,14 +217,29 @@
     input.focus();
     load();
   });
-  dialog.querySelector('[data-search-close]').addEventListener('click', () => dialog.close());
+  dialog.querySelector('[data-search-close]').addEventListener('click', dismiss);
+  dialog.addEventListener('cancel', event => {
+    event.preventDefault();
+    dismiss();
+  });
   dialog.addEventListener('click', event => {
+    // A focused link can still receive a keyboard click while the panel fades.
+    if (closing) {
+      event.preventDefault();
+      return;
+    }
     // Keep the search open when the result is opened in a separate tab.
     const follow = event.target.closest('.search-list a') &&
       !event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey;
-    if (event.target === dialog || follow) dialog.close();
+    if (event.target === dialog) dismiss();
+    // Never defer a link navigation to wait for the exit animation.
+    if (follow) dialog.close();
   });
   dialog.addEventListener('close', () => {
-    if (!dialog.open) opener?.focus({ preventScroll: true });
+    if (dialog.open) return;
+    settle();
+    window.visualViewport?.removeEventListener('resize', fitKeyboard);
+    dialog.style.removeProperty('--search-height');
+    opener?.focus({ preventScroll: true });
   });
 })();

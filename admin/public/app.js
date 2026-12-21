@@ -5,6 +5,7 @@
   const title = $('title');
   const content = $('content');
   const preview = $('preview');
+  const writing = form.querySelector('.writing');
   const small = matchMedia('(max-width: 760px)');
   const fields = ['title', 'content', 'description', 'categories', 'tags', 'slug'];
   let draftKey;
@@ -12,6 +13,11 @@
   let publishing = false;
   let published = false;
   let timer;
+  let previewDirty = true;
+  let markdownDirty = true;
+  let countPending = false;
+  let resumeWriting = false;
+  let composing = false;
 
   function status(message = '', kind = 'info') {
     $('notice').hidden = !message;
@@ -52,25 +58,43 @@
   }
 
   function updatePreview() {
+    if (!previewDirty || composing || publishing) return;
+    const scroll = preview.scrollTop;
     const post = payload();
-    preview.replaceChildren(renderHeader(post));
-    if (post.content.trim()) preview.append(window.renderMarkdown(post.content));
+    const header = renderHeader(post);
+    // A title or tag edit should not parse, sanitize and lay out the entire
+    // article again. Keep the existing body and its selection in place.
+    if (!markdownDirty) preview.firstChild.replaceWith(header);
+    else if (post.content.trim()) preview.replaceChildren(header, window.renderMarkdown(post.content));
     else {
       const hint = document.createElement('p');
       hint.className = 'empty';
       hint.textContent = '写下正文后，就可以在这里预览。';
-      preview.append(hint);
+      preview.replaceChildren(header, hint);
     }
+    if (scroll) preview.scrollTop = scroll;
+    previewDirty = markdownDirty = false;
   }
 
   function mode(name) {
     if (small.matches && name === 'split') name = 'edit';
-    if (name === 'preview') content.blur();
+    const from = form.dataset.mode;
+    if (from === name) return;
+    if (name === 'preview') {
+      resumeWriting = document.activeElement === content;
+      content.blur();
+    }
+    writing.toggleAttribute('inert', name === 'preview');
+    preview.toggleAttribute('inert', name === 'edit');
     form.dataset.mode = name;
     for (const button of form.querySelectorAll('.modes button')) {
       button.setAttribute('aria-pressed', String(button.dataset.mode === name));
     }
     if (name !== 'edit') updatePreview();
+    if (from === 'preview' && resumeWriting) {
+      resumeWriting = false;
+      content.focus({ preventScroll: true });
+    }
   }
 
   function resizeTitle() {
@@ -78,14 +102,20 @@
     title.style.height = title.scrollHeight + 'px';
   }
 
-  function count() {
-    $('count').textContent = Array.from(content.value.replace(/\s/g, '')).length.toLocaleString('zh-CN') + ' 字';
+  function count(text = content.value) {
+    // Iterate code points without allocating a character array for long posts.
+    let total = 0;
+    const whitespace = /\s/;
+    for (const char of text) if (!whitespace.test(char)) total++;
+    $('count').textContent = total.toLocaleString('zh-CN') + ' 字';
+    countPending = false;
   }
 
   // Isolate drafts by account and tab. No draft content is sent to a server.
   function saveDraft() {
-    if (!draftKey || published) return;
+    if (!draftKey || published || publishing) return;
     const data = values();
+    if (countPending) count(data.content);
     dirty = fields.some(key => data[key]);
     try {
       if (dirty) sessionStorage.setItem(draftKey, JSON.stringify(data));
@@ -125,9 +155,12 @@
       status();
     }
     dirty = true;
+    previewDirty = true;
+    if (event.target === content) markdownDirty = countPending = true;
     if (event.target === title) resizeTitle();
-    if (event.target === content) count();
     clearTimeout(timer);
+    if (composing || event.isComposing) return;
+    if (countPending && content.textLength < 8000) count();
     timer = setTimeout(() => {
       saveDraft();
       if (form.dataset.mode !== 'edit') updatePreview();
@@ -135,6 +168,7 @@
   }
 
   function format(action) {
+    if (composing) return;
     const from = content.selectionStart;
     const to = content.selectionEnd;
     const selected = content.value.slice(from, to);
@@ -200,6 +234,7 @@
     if (!$('publishDialog').open || publishing || published) return;
     const body = JSON.stringify(payload());
     $('publishDialog').close();
+    clearTimeout(timer);
     publishing = true;
     $('confirmPublish').disabled = $('logoutButton').disabled = true;
     for (const field of form.elements) field.disabled = true;
@@ -249,14 +284,33 @@
     }
   }
 
-  // Reclaim vertical space when the virtual keyboard covers the page.
+  // Android may resize the layout itself. iOS may only pan/shrink the visual viewport.
   const viewport = window.visualViewport;
+  const dialogs = [...document.querySelectorAll('dialog')];
+  let fullHeight = innerHeight;
+  let lastWidth = innerWidth;
+  function viewportLength(name, value) {
+    const style = document.body.style;
+    if (style.getPropertyValue(name) === value) return;
+    if (value) style.setProperty(name, value);
+    else style.removeProperty(name);
+  }
   function fitViewport() {
-    const height = viewport?.height || innerHeight;
-    const compact = document.activeElement === content &&
-      (height < 510 || height < innerHeight - 120) && (viewport?.scale || 1) === 1;
-    document.body.classList.toggle('typing', compact);
-    if (compact) document.body.style.setProperty('--keyboard-height', height + 'px');
+    const body = document.body;
+    const active = document.activeElement;
+    const field = active?.matches('textarea, input');
+    const unzoomed = !viewport || viewport.scale === 1;
+    const height = Math.round(viewport?.height || innerHeight);
+    if (innerWidth !== lastWidth) fullHeight = innerHeight;
+    else fullHeight = Math.max(fullHeight, innerHeight);
+    lastWidth = innerWidth;
+    const compact = field && unzoomed && (height < 510 ||
+      height < innerHeight - 120 || (small.matches && height < fullHeight - 120));
+    body.classList.toggle('typing', !!compact && active === content);
+    body.classList.toggle('titling', !!compact && active === title);
+    const fit = unzoomed && (compact || dialogs.some(dialog => dialog.open));
+    viewportLength('--visible-height', fit ? height + 'px' : '');
+    viewportLength('--viewport-top', fit ? Math.round(viewport?.offsetTop || 0) + 'px' : '');
   }
 
   async function init() {
@@ -287,12 +341,23 @@
   }
 
   form.addEventListener('input', changed);
+  form.addEventListener('compositionstart', () => {
+    composing = true;
+    clearTimeout(timer);
+  });
+  form.addEventListener('compositionend', event => {
+    composing = false;
+    changed(event);
+  });
   form.addEventListener('submit', review);
   $('confirmPublish').addEventListener('click', publish);
   $('newPost').addEventListener('click', () => {
     if (!published) return;
     form.reset();
     published = false;
+    resumeWriting = false;
+    previewDirty = markdownDirty = true;
+    preview.scrollTop = content.scrollTop = 0;
     status();
     $('draft').textContent = '新建文章';
     $('publishButton').disabled = false;
@@ -304,7 +369,12 @@
   for (const button of document.querySelectorAll('[data-dismiss]')) {
     button.addEventListener('click', () => button.closest('dialog').close());
   }
-  $('settingsButton').addEventListener('click', () => $('settings').showModal());
+  $('settingsButton').addEventListener('click', () => {
+    content.blur();
+    $('settings').showModal();
+  });
+  $('finishTyping').addEventListener('mousedown', event => event.preventDefault());
+  $('finishTyping').addEventListener('click', () => content.blur());
   // Let the button receive its click before a blur restores the full header.
   form.querySelector('.bar').addEventListener('mousedown', event => {
     if (document.activeElement === content && event.target.closest('button')) event.preventDefault();
@@ -358,13 +428,31 @@
     }
   });
   small.addEventListener('change', () => { if (small.matches && form.dataset.mode === 'split') mode('edit'); });
-  content.addEventListener('focus', fitViewport);
-  content.addEventListener('blur', fitViewport);
+  document.addEventListener('focusin', fitViewport);
+  document.addEventListener('focusout', fitViewport);
   viewport?.addEventListener('resize', fitViewport);
+  viewport?.addEventListener('scroll', fitViewport);
   window.addEventListener('resize', () => {
+    const widthChanged = lastWidth !== innerWidth;
     fitViewport();
-    if (draftKey) resizeTitle();
+    if (draftKey && widthChanged && !('ResizeObserver' in window)) resizeTitle();
   });
+  if ('ResizeObserver' in window) {
+    let width;
+    new ResizeObserver(([entry]) => {
+      if (entry.contentRect.width && width !== entry.contentRect.width) {
+        width = entry.contentRect.width;
+        resizeTitle();
+      }
+    }).observe(title);
+    // On a keyboard resize the focused field can otherwise disappear under
+    // the bottom of the sheet, even when the page itself hasn't scrolled.
+    const settingsFields = form.querySelector('.settings-fields');
+    new ResizeObserver(() => {
+      const field = document.activeElement;
+      if (settingsFields.contains(field)) field.scrollIntoView({ block: 'nearest' });
+    }).observe(settingsFields);
+  }
   window.addEventListener('pagehide', () => { if (dirty) saveDraft(); });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   init();

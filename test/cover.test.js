@@ -35,12 +35,16 @@ async function home(t, path, reduced = false, asset = read) {
   win.scrollTo = () => {};
   win.HTMLElement.prototype.getBoundingClientRect = () => new win.DOMRect(10, 30, 240, 100);
   const animations = [];
-  win.HTMLElement.prototype.animate = function (frames, timing) {
-    const animation = { element: this, frames, timing, cancel() { this.cancelled = true; }, finish() { this.onfinish?.(); } };
+  win.Element.prototype.animate = function (frames, timing) {
+    const animation = {
+      element: this, frames, timing, reverse() { this.reversed = !this.reversed; },
+      cancel() { this.cancelled = true; }, finish() { this.onfinish?.(); }
+    };
     animations.push(animation);
     return animation;
   };
   win.eval(asset('js/cover.js'));
+  win.eval(asset('js/sky.js'));
   await once(win, 'DOMContentLoaded');
   const cover = doc.querySelector('a.cover');
   const main = doc.querySelector('main');
@@ -62,6 +66,9 @@ async function home(t, path, reduced = false, asset = read) {
 test('只有首页载入进入博客的封面，文章默认返回列表并保留归档来源', t => {
   const doc = page(t, '/').document;
   assert.ok(doc.querySelector('a[href="#posts"][aria-label="进入博客"]'));
+  assert.equal(doc.querySelector('.cover .enter'), null);
+  assert.doesNotMatch(doc.querySelector('.cover').textContent, /进入博客/);
+  assert.ok(doc.querySelector('button.open-sea[hidden][aria-label="全屏看海"]'));
   const assets = 'script[src^="/js/cover.js"], link[href^="/css/cover.css"], script[src^="/js/sea.js"]';
   assert.equal(doc.querySelectorAll(assets).length, 3);
   for (const asset of doc.querySelectorAll(assets)) {
@@ -107,6 +114,89 @@ test('进入博客后再点击首页，仍停留在文章列表', async t => {
   await new Promise(resolve => win.setTimeout(resolve, 0));
   assert.equal(win.location.href, origin + '/#posts');
   assert.equal(animations.length, count);
+  checkList();
+});
+
+test('页头海景展开到纯净看海，返回沿原镜头收拢，重复往返不增加历史深度', async t => {
+  const { win, cover, enter, animations, checkList } = await home(t, '/', false, source);
+  const doc = win.document;
+  const root = doc.documentElement;
+  const open = doc.querySelector('.open-sea');
+  const watch = doc.querySelector('.watch-sea');
+  const art = cover.querySelector('.cover-art');
+  await enter();
+  for (const item of animations.splice(0)) item.finish();
+  const count = win.history.length;
+  assert.equal(open.hidden, false);
+  art.getBoundingClientRect = () => new win.DOMRect(-500, 120, 1672, 941);
+  doc.querySelector('.seascape').getBoundingClientRect = () => new win.DOMRect(0, -20, 836, 470.5);
+  doc.querySelector('.horizon').getBoundingClientRect = () => new win.DOMRect(0, -40, 836, 470.5);
+  for (let pass = 0; pass < 2; pass++) {
+    open.click();
+    open.click();
+    assert.equal(win.history.length, count + 1);
+    assert.equal(win.location.hash, '#posts');
+    assert.equal(root.dataset.cover, 'watching');
+    const flight = animations.find(item => item.element === art);
+    assert.equal(flight.frames[0].transform, 'translate(500px,-140px) scale(0.5)');
+    assert.equal(flight.frames.at(-1).transform, 'none');
+    const clip = animations.find(item => item.element === cover);
+    assert.ok(clip.frames[0].clipPath.includes((win.innerHeight - 430.5) + 'px'));
+    for (const item of animations.splice(0)) item.finish();
+    assert.equal(root.dataset.cover, 'open');
+    assert.equal(root.hasAttribute('data-watch'), true);
+    assert.equal(watch.getAttribute('aria-label'), '返回文章列表');
+    assert.equal(doc.activeElement, watch);
+    assert.equal(cover.dispatchEvent(new win.MouseEvent('click', { cancelable: true })), false);
+    const back = once(win, 'popstate');
+    if (pass === 0) watch.click();
+    else win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' }));
+    watch.click();
+    await back;
+    const close = animations.find(item => item.element === art);
+    assert.equal(close.frames.at(-1).transform, flight.frames[0].transform);
+    for (const item of animations.splice(0)) item.finish();
+    assert.equal(root.hasAttribute('data-watch'), false);
+    assert.equal(doc.activeElement, open);
+    checkList();
+  }
+});
+
+test('手机后退可反向收回展开中的海景，前进后横竖屏切换仍可退出', async t => {
+  const { win, animations, checkList } = await home(t, '/#posts', false, source);
+  const doc = win.document;
+  const root = doc.documentElement;
+  doc.querySelector('.open-sea').click();
+  const back = once(win, 'popstate');
+  win.history.back();
+  await back;
+  assert.ok(animations.length > 0 && animations.every(item => item.reversed));
+  for (const item of animations.splice(0)) item.finish();
+  checkList();
+  const forward = once(win, 'popstate');
+  win.history.forward();
+  await forward;
+  win.innerWidth = 390;
+  win.dispatchEvent(new win.Event('resize'));
+  assert.equal(root.dataset.cover, 'open');
+  assert.ok(root.hasAttribute('data-watch'));
+  assert.ok(animations.every(item => item.cancelled));
+  const leave = once(win, 'popstate');
+  doc.querySelector('.watch-sea').click();
+  await leave;
+  for (const item of animations) item.finish();
+  checkList();
+});
+
+test('减少动态时看海即时切换，无法使用历史记录时返回按钮仍可直接退出', async t => {
+  const { win, animations, checkList } = await home(t, '/#posts', true, source);
+  const doc = win.document;
+  win.history.pushState = () => { throw new Error('unavailable'); };
+  doc.querySelector('.open-sea').click();
+  assert.equal(doc.documentElement.dataset.cover, 'open');
+  assert.ok(doc.documentElement.hasAttribute('data-watch'));
+  doc.querySelector('.watch-sea').click();
+  assert.equal(animations.length, 0);
   checkList();
 });
 

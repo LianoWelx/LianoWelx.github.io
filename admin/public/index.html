@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <meta name="color-scheme" content="light dark">
-  <meta name="theme-color" content="#fafcfb" media="(prefers-color-scheme:light)">
-  <meta name="theme-color" content="#0d1618" media="(prefers-color-scheme:dark)">
+  <meta name="theme-color" content="#f5f5f7" media="(prefers-color-scheme:light)">
+  <meta name="theme-color" content="#08080a" media="(prefers-color-scheme:dark)">
   <meta name="robots" content="noindex,nofollow">
   <title>写作台 · Life of Liano</title>
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
@@ -54,11 +54,11 @@
     <section id="editorShell" hidden aria-label="文章编辑器">
       <form id="postForm" data-mode="edit" autocomplete="off" novalidate>
         <div class="landscape title-area">
-          <textarea id="title" name="title" rows="1" maxlength="120" placeholder="文章标题" aria-label="文章标题" required></textarea>
+          <textarea id="title" name="title" rows="1" enterkeyhint="next" maxlength="120" placeholder="文章标题" aria-label="文章标题" required></textarea>
           <div class="byline"><span id="count">0 字</span><span id="draft" title="草稿保留在当前标签页，关闭标签页或退出登录后清除">新建文章</span></div>
         </div>
         <div class="bar">
-          <div class="modes" role="group" aria-label="阅读模式">
+          <div class="modes" role="group" aria-label="编辑模式">
             <button id="editButton" type="button" data-mode="edit" aria-pressed="true"><i class="pen"></i>写作</button>
             <button id="previewButton" type="button" data-mode="preview" aria-pressed="false"><i class="eye"></i>预览</button>
             <button id="splitButton" type="button" data-mode="split" aria-pressed="false"><i class="columns"></i>分屏</button>
@@ -77,21 +77,24 @@
               <button type="button" data-format="code" title="代码" aria-label="代码"><i class="code"></i></button>
               <button type="button" data-format="link" title="链接 (Ctrl / ⌘ + K)" aria-label="链接"><i class="link"></i></button>
               <small>Markdown</small>
+              <button type="button" id="finishTyping" aria-label="收起键盘">完成</button>
             </div>
             <textarea id="content" name="content" required maxlength="120000" aria-label="正文" placeholder="从这里开始写下今天的故事…" spellcheck="false"></textarea>
           </div>
-          <article id="preview" aria-label="文章预览" tabindex="0"></article>
+          <article id="preview" aria-label="文章预览" tabindex="0" inert></article>
         </div>
 
         <dialog id="settings" aria-labelledby="settingsTitle">
           <div class="dialog-head"><h2 id="settingsTitle">文章设置</h2>
-            <button type="button" aria-label="关闭设置" data-dismiss><i class="close"></i></button>
+            <button type="button" aria-label="关闭设置" data-dismiss autofocus><i class="close"></i></button>
           </div>
-          <label>摘要<textarea name="description" maxlength="220" rows="3" placeholder="显示在博客首页和搜索结果中"></textarea></label>
-          <label>分类<input name="categories" placeholder="生活"></label>
-          <label>标签<input name="tags" placeholder="生活"></label>
-          <p class="hint">多个分类或标签用逗号分隔，留空默认为「生活」。</p>
-          <label>文章短链接（可选）<input name="slug" placeholder="留空时根据标题生成"></label>
+          <div class="settings-fields">
+            <label>摘要<textarea name="description" maxlength="220" rows="3" placeholder="显示在博客首页和搜索结果中"></textarea></label>
+            <label>分类<input name="categories" placeholder="生活"></label>
+            <label>标签<input name="tags" placeholder="生活"></label>
+            <p class="hint">多个分类或标签用逗号分隔，留空默认为「生活」。</p>
+            <label>文章短链接（可选）<input name="slug" placeholder="留空时根据标题生成"></label>
+          </div>
           <div class="dialog-actions"><button type="button" class="solid" data-dismiss>完成</button></div>
         </dialog>
       </form>

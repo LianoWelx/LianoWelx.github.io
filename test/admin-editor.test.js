@@ -14,7 +14,7 @@ const post = {
 };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
 
-async function editor(t, { authenticated = true, publish } = {}) {
+async function editor(t, { authenticated = true, publish, mobile = false } = {}) {
   const log = new VirtualConsole();
   const errors = [];
   // jsdom cannot reload the document after a successful logout.
@@ -47,7 +47,12 @@ async function editor(t, { authenticated = true, publish } = {}) {
     this.open = false;
     this.dispatchEvent(new window.Event('close'));
   };
-  window.matchMedia = () => ({ matches: false, addEventListener() {} });
+  window.matchMedia = query => ({ matches: mobile && query.includes('max-width'), addEventListener() {} });
+  if (mobile) {
+    window.innerWidth = 390;
+    window.innerHeight = 844;
+    window.visualViewport = Object.assign(new window.EventTarget(), { height: 844, offsetTop: 0, scale: 1 });
+  }
   window.HTMLElement.prototype.scrollIntoView = () => {};
   window.renderMarkdown = text => {
     const fragment = doc.createDocumentFragment();
@@ -82,6 +87,118 @@ test('窄屏键盘弹出时先处理工具栏点击，再收起正文和键盘',
   assert.equal(get('previewButton').getAttribute('aria-pressed'), 'true');
   assert.ok(!doc.body.classList.contains('typing'));
   assert.match(get('preview').textContent, /潮水退去/);
+});
+
+test('手机上避开键盘和视口偏移，完成后释放高度，缩放阅读不折叠', async t => {
+  const { doc, get } = await editor(t, { mobile: true });
+  const win = doc.defaultView;
+  const view = win.visualViewport;
+  get('content').focus();
+  Object.assign(view, { height: 520, offsetTop: 38 });
+  view.dispatchEvent(new win.Event('resize'));
+  assert.ok(doc.body.classList.contains('typing'));
+  assert.equal(doc.body.style.getPropertyValue('--visible-height'), '520px');
+  assert.equal(doc.body.style.getPropertyValue('--viewport-top'), '38px');
+  view.scale = 1.5;
+  view.dispatchEvent(new win.Event('resize'));
+  assert.ok(!doc.body.classList.contains('typing'));
+  Object.assign(view, { scale: 1, offsetTop: 0 });
+  win.innerHeight = 520;
+  win.dispatchEvent(new win.Event('resize'));
+  assert.ok(doc.body.classList.contains('typing'));
+  get('finishTyping').click();
+  assert.notEqual(doc.activeElement, get('content'));
+  assert.ok(!doc.body.classList.contains('typing'));
+  assert.equal(doc.body.style.getPropertyValue('--visible-height'), '');
+});
+
+test('手机键盘连续报告相同尺寸时不重复写样式，偏移变化时只更新位置', async t => {
+  const { doc, get } = await editor(t, { mobile: true });
+  const win = doc.defaultView;
+  const view = win.visualViewport;
+  get('content').focus();
+  Object.assign(view, { height: 384, offsetTop: 23 });
+  view.dispatchEvent(new win.Event('resize'));
+  const setter = t.mock.method(doc.body.style, 'setProperty');
+  for (let i = 0; i < 4; i++) {
+    view.height += .1;
+    view.dispatchEvent(new win.Event('scroll'));
+    view.dispatchEvent(new win.Event('resize'));
+    win.dispatchEvent(new win.Event('resize'));
+  }
+  assert.equal(setter.mock.callCount(), 0);
+  view.offsetTop = 47;
+  view.dispatchEvent(new win.Event('scroll'));
+  assert.deepEqual(setter.mock.calls.map(c => [...c.arguments]), [['--viewport-top', '47px']]);
+});
+
+test('仅修改标题或标签不重新解析长文，正文变化时完整刷新预览', async t => {
+  const { doc, get, write } = await editor(t, { mobile: true });
+  const render = t.mock.method(doc.defaultView, 'renderMarkdown');
+  const article = '海风 🌊\n'.repeat(3000);
+  write({ title: '海', content: article });
+  get('previewButton').click();
+  const preview = get('preview');
+  const body = preview.lastChild;
+  get('editButton').click();
+  write({ title: '清晨', tags: '海边, 旅行' });
+  get('previewButton').click();
+  doc.defaultView.dispatchEvent(new doc.defaultView.Event('pagehide'));
+  assert.equal(get('count').textContent, '9,000 字');
+  assert.equal(render.mock.callCount(), 1);
+  assert.equal(preview.lastChild, body);
+  assert.match(preview.firstChild.textContent, /清晨.*海边、旅行/);
+  get('editButton').click();
+  write({ content: '海 🌊\n风' });
+  get('previewButton').click();
+  assert.equal(render.mock.callCount(), 2);
+  assert.equal(preview.lastChild.textContent, '海 🌊\n风');
+  assert.equal(get('count').textContent, '3 字');
+});
+
+test('手机写作与预览往返保持选区、预览滚动位置和编辑焦点，无改动时不重新排版', async t => {
+  const { doc, get, write } = await editor(t, { mobile: true });
+  write();
+  const content = get('content');
+  const preview = get('preview');
+  content.focus();
+  content.setSelectionRange(3, 6);
+  get('previewButton').click();
+  assert.ok(content.closest('[inert]'));
+  assert.ok(!preview.hasAttribute('inert'));
+  const heading = preview.firstChild;
+  preview.scrollTop = 127;
+  get('editButton').click();
+  assert.equal(doc.activeElement, content);
+  assert.deepEqual([content.selectionStart, content.selectionEnd], [3, 6]);
+  assert.ok(preview.hasAttribute('inert'));
+  get('previewButton').click();
+  assert.equal(preview.firstChild, heading);
+  assert.equal(preview.scrollTop, 127);
+  get('editButton').click();
+  write({content: '下一段'});
+  get('previewButton').click();
+  assert.match(preview.textContent, /下一段/);
+  assert.equal(preview.scrollTop, 127);
+  get('splitButton').click();
+  assert.equal(get('postForm').dataset.mode, 'edit');
+});
+
+test('中文输入法选词完成后再更新字数和预览，回车选词不会跳到正文', async t => {
+  const { doc, get, write } = await editor(t);
+  const win = doc.defaultView;
+  get('title').focus();
+  get('title').dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Enter', isComposing: true }));
+  assert.equal(doc.activeElement, get('title'));
+  const input = get('content');
+  input.dispatchEvent(new win.CompositionEvent('compositionstart', { bubbles: true }));
+  write({content: 'hai'});
+  assert.equal(get('count').textContent, '0 字');
+  input.value = '海';
+  input.dispatchEvent(new win.CompositionEvent('compositionend', { bubbles: true }));
+  assert.equal(get('count').textContent, '1 字');
+  get('previewButton').click();
+  assert.match(get('preview').textContent, /海/);
 });
 
 test('同一标签页暂存完整草稿，退出登录前可以取消', async t => {
@@ -161,6 +278,9 @@ test('确认后只提交一次，分类和标签按中英文逗号拆分，成�
   get('confirmPublish').click();
   await tick();
   assert.equal(get('publishButton').disabled, true);
+  const win = doc.defaultView;
+  win.dispatchEvent(new win.Event('pagehide'));
+  assert.deepEqual(JSON.parse(win.sessionStorage.getItem('liano-writing:author')), post);
   get('publishButton').click();
   get('confirmPublish').click();
   assert.equal(submissions().length, 1);
@@ -173,6 +293,7 @@ test('确认后只提交一次，分类和标签按中英文逗号拆分，成�
   resolve(json({ ok: true, path: 'source/_posts/morning.md', commitUrl }, 201));
   await tick();
   assert.ok([...doc.links].some(link => link.href === commitUrl));
+  assert.equal(win.sessionStorage.getItem('liano-writing:author'), null);
 });
 
 test('发布失败时展示错误，文章内容保留并允许再次提交', async t => {

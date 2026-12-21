@@ -5,8 +5,9 @@ const { join } = require('node:path');
 const { JSDOM } = require('jsdom');
 
 const script = readFileSync(join(__dirname, '../themes/jinghai/source/js/sky.js'), 'utf8');
-const day = { ring: 'M0 0H100', horizon:639 };
-const night = { ring: 'M0 0H200', horizon:639 };
+const starfall = readFileSync(join(__dirname, '../themes/jinghai/source/js/starfall.js'), 'utf8');
+const day = { ring: 'M0 0H100', horizon:639, reflection:932 };
+const night = { ring: 'M0 0H200', horizon:639, reflection:924 };
 
 function scene(t) {
   const { window: win } = new JSDOM('<a class="cover" aria-label="进入博客"><canvas></canvas></a>' +
@@ -31,20 +32,36 @@ function scene(t) {
     effects.push(effect);
     return effect;
   };
+  const spray = [], heads = [];
+  const brush = () => ({addColorStop() {}});
+  win.HTMLCanvasElement.prototype.getContext = function () {
+    return {
+      createLinearGradient:brush, createRadialGradient:brush,
+      setTransform() {}, save() {}, restore() {}, scale() {}, translate() {}, clearRect() {},
+      beginPath() {}, moveTo() {}, quadraticCurveTo() {}, stroke() {}, fill() {},
+      fillRect(x,y,w,h) { if (this.fillStyle === '#fffbd9') spray.push([x,y,w,h]); },
+      arc(x,y) { heads.push([x,y]); }
+    };
+  };
+  win.eval(starfall);
   win.eval(script);
   const draw = (canvas, plate, scale = 1) => win.jinghaiSky.draw(canvas, { plate, x: 4, y: 8, scale }, plate === night);
-  return { win, doc, cover, header, effects, draw, pause: win.jinghaiSky.pause, schedule, sample };
+  return { win, doc, cover, header, effects, draw, pause: win.jinghaiSky.pause, schedule, sample, heads, spray };
 }
 
 test('晨鸟与夜星、流星互斥，切换时取消上一幅天空的动画', t => {
-  const { doc, cover, draw, effects } = scene(t);
+  const { win, doc, cover, draw, effects } = scene(t);
+  let elapsed = 0;
   for (const plate of [day, night, day]) {
     const old = effects.slice();
     draw(cover, plate);
     assert.ok(old.every(effect => effect.playState === 'idle'));
     assert.equal(!!doc.querySelector('.sky-gull .wing'), plate === day);
     assert.equal(!!doc.querySelector('.sky-star'), plate === night);
-    assert.equal(!!doc.querySelector('.sky-meteor'), plate === night);
+    assert.equal(doc.querySelector('.sky-meteor, .tidal-ring'), null);
+    doc.querySelector('.sky-field').getBoundingClientRect = () => ({left:0,top:0,width:1672});
+    win.jinghaiSky.tick(elapsed += 2);
+    assert.equal(!!doc.querySelector('.star-drop'), plate === night);
     assert.equal(doc.querySelectorAll('.arc-glint').length, 1);
   }
 });
@@ -81,7 +98,7 @@ test('调整尺寸不重复采样光弧，天空不额外申请逐帧回调或�
 });
 
 test('看海模式独立响应天空和水面，溅起水珠前没有提前亮点，退出后恢复普通封面链接', t => {
-  const { win, doc, cover, draw, effects } = scene(t);
+  const { win, doc, cover, draw, spray, heads } = scene(t);
   draw(cover,night);
   const button = doc.querySelector('.watch-sea');
   const field = doc.querySelector('.sky-field');
@@ -94,18 +111,91 @@ test('看海模式独立响应天空和水面，溅起水珠前没有提前亮�
   button.click();
   assert.equal(tap(145),true);
   assert.equal(doc.querySelectorAll('.spark').length,1);
-  const drop = effects.find(e => e.target.className === 'drop');
-  assert.ok(drop.options.delay > 0);
-  assert.equal(drop.frames[0].opacity,0);
+  const tick = win.jinghaiSky.tick;
+  const [drop] = tick(0);
+  const duration = -drop.age;
+  assert.ok(duration > 0);
+  assert.equal(drop.radiance,0);
+  tick(duration/2);
+  const [dx,dy] = heads.at(-1);
+  assert.ok(Math.abs(drop.mirrorX-drop.x-dx/.6)<1e-6);
+  assert.ok(Math.abs(drop.mirrorY-drop.y+dy/.6)<1e-6);
+  tick(duration-.08);
+  assert.ok(drop.radiance > .5 && drop.mirrorY > drop.y);
+  assert.equal(spray.length,0);
+  tick(duration);
+  assert.ok(heads.at(-1).every(v => v === 0));
+  assert.equal(drop.mirrorX,drop.x);
+  assert.equal(drop.mirrorY,drop.y);
+  tick(duration+.12);
+  assert.ok(spray.length > 0);
   assert.equal(tap(470),true);
   assert.equal(doc.querySelectorAll('.spark').length,1);
-  assert.equal(doc.querySelectorAll('.ripple').length,6);
+  const events = tick(duration+.12);
+  assert.equal(events.length,2);
+  assert.equal(events[1].age,0);
+  assert.equal(doc.querySelector('.ripple'),null);
   for (let i=0; i<7; i++) tap(132);
   assert.equal(doc.querySelectorAll('.star-drop').length,3);
+  assert.equal(tick(duration+.14).length,3);
   win.dispatchEvent(new win.KeyboardEvent('keydown',{key:'Escape'}));
   assert.equal(doc.querySelectorAll('.star-drop').length,0);
   assert.equal(cover.parentElement.getAttribute('aria-label'),'进入博客');
   assert.equal(tap(145),false);
+});
+
+test('竖屏在光环亮带之外的水上触水，连续时钟结束后不残留画布或额外回调', t => {
+  const { win, doc, cover, draw, schedule } = scene(t);
+  win.innerWidth = 390;
+  win.innerHeight = 700;
+  draw(cover,night);
+  doc.querySelector('.sky-field').getBoundingClientRect = () => ({left:-445,top:189,width:908});
+  doc.querySelector('.watch-sea').click();
+  const tick = win.jinghaiSky.tick;
+  tick(1.61);
+  const [hit] = tick(1.62);
+  assert.ok(hit.age < 0);
+  assert.ok(Math.abs(hit.x-night.reflection) > 90);
+  assert.ok(hit.y > 670 && hit.y < 900);
+  const end = 1.62 - hit.age;
+  tick(end+2.31);
+  assert.equal(doc.querySelector('.star-drop'),null);
+  assert.equal(tick(end+2.4),undefined);
+  assert.equal(schedule.mock.callCount(),0);
+  cover.click();
+  assert.ok(doc.querySelector('.star-drop'));
+  win.dispatchEvent(new win.Event('resize'));
+  assert.equal(doc.querySelector('.star-drop'),null);
+});
+
+test('高密度手机连续落星只绘制尾迹附近，触水时画布归位，途中切到看海不截断轨迹', t => {
+  const { win, doc, cover, draw, heads, schedule } = scene(t);
+  win.devicePixelRatio = 3;
+  win.innerWidth = 390;
+  win.innerHeight = 844;
+  draw(cover,night);
+  doc.querySelector('.sky-field').getBoundingClientRect = () => ({left:-445,top:333,width:908});
+  const tick = win.jinghaiSky.tick;
+  const first = tick(1.62)[0];
+  const spark = doc.querySelector('.spark');
+  assert.ok(spark.width * spark.height < 185000, '单颗星画布像素 ' + spark.width * spark.height);
+  const path = spark.style.transform;
+  doc.querySelector('.watch-sea').click();
+  const end = 1.62 - first.age;
+  assert.equal(tick(1.72)[0],first);
+  assert.notEqual(spark.style.transform,path);
+  tick(end+.005);
+  assert.equal(spark.style.transform, 'translate3d(0px,0px,0)');
+  tick(end+.74);
+  assert.ok(spark.hidden, '水花消失后不再参与合成');
+  for (const x of [42, 204, 360]) {
+    cover.dispatchEvent(new win.MouseEvent('click', {clientX:x, clientY:90, detail:1,bubbles:true,cancelable:true}));
+  }
+  assert.equal(tick(end+.75).length,3);
+  const px = Array.from(doc.querySelectorAll('.spark'), c=>c.width*c.height);
+  assert.equal(px.length,3);
+  assert.ok(px.reduce((a,b)=>a+b,0) < 580000, '三个同时触发的星迹 ' + px);
+  assert.ok(heads.length && schedule.mock.callCount() === 0);
 });
 
 test('暂停会清除落星和水波，静止时点按不产生动画，恢复后可继续', t => {
@@ -121,6 +211,24 @@ test('暂停会清除落星和水波，静止时点按不产生动画，恢复�
   draw(cover,day);
   cover.click();
   assert.ok(doc.querySelector('.star-drop'));
+});
+
+test('从文章页头看海时返回键和 Esc 都交还列表，退出后封面的看海仍独立可用', t => {
+  const { win, doc } = scene(t);
+  const watch = doc.querySelector('.watch-sea');
+  const back = t.mock.fn(() => win.jinghaiSky.watchMode(false));
+  for (const action of ['click', 'Escape']) {
+    win.jinghaiSky.watchMode(true, back);
+    assert.equal(watch.getAttribute('aria-label'), '返回文章列表');
+    if (action === 'click') watch.click();
+    else win.dispatchEvent(new win.KeyboardEvent('keydown', { key: action }));
+    assert.equal(doc.documentElement.hasAttribute('data-watch'), false);
+  }
+  watch.click();
+  assert.equal(watch.getAttribute('aria-label'), '返回封面');
+  watch.click();
+  assert.equal(watch.getAttribute('aria-label'), '看海');
+  assert.equal(back.mock.callCount(), 2);
 });
 
 test('极光每帧保持全部光束和精确投影，合并画布变换，不在逐束循环中压栈', t => {

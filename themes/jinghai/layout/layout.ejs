@@ -32,6 +32,7 @@
     <link rel="stylesheet" href="<%= theme_asset('css/cover.css') %>">
     <script src="<%= theme_asset('js/cover.js') %>"></script>
     <link rel="stylesheet" href="<%= theme_asset('css/sky.css') %>">
+    <script defer src="<%= theme_asset('js/starfall.js') %>"></script>
     <script defer src="<%= theme_asset('js/sky.js') %>"></script>
     <script defer src="<%= theme_asset('js/sea.js') %>"></script>
   <% } %>
@@ -53,9 +54,12 @@
       <div class="cover-inner">
         <span class="brand"><span class="brand-mark"></span><%= theme.brand %></span>
         <div class="cover-copy"><%- partial('_partial/masthead', { cover: true }) %></div>
-        <span class="enter">进入博客<span class="icon" aria-hidden="true"></span></span>
+        <svg class="cover-cue" aria-hidden="true" viewBox="0 0 24 14" width="24" height="14">
+          <path d="M3 4l9 6 9-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
       </div>
     </a>
+    <button type="button" class="open-sea" aria-label="全屏看海" hidden></button>
     <button type="button" class="sea-toggle icon-button" aria-label="暂停海景动效" title="暂停海景动效" hidden>
       <span class="icon" aria-hidden="true"></span>
     </button>

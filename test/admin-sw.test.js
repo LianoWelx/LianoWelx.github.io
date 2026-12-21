@@ -66,7 +66,8 @@ test('后台更新后接管后续请求，只清理旧后台缓存，离线可�
 test('有网络时校验更新，断网时回退最新静态文件，错误响应不能覆盖缓存', async t => {
   const { fire, network, visit } = worker(t);
   await fire('install');
-  const routes = ['/', '/styles.css', '/app.js', '/mark.png', '/images/jinghai-day.webp', '/images/jinghai.webp', '/icons/pen-line.svg'];
+  const routes = ['/', '/styles.css', '/app.js', '/mark.png', '/images/jinghai-day.webp', '/images/jinghai.webp',
+    '/images/jinghai-sunrise.webp', '/images/jinghai-aurora.webp', '/icons/orbit.svg', '/icons/pen-line.svg'];
   network.mock.mockImplementation(async () => new Response('updated'));
   for (const route of routes) assert.equal(await (await visit(route)).text(), 'updated');
   for (const call of network.mock.calls) {

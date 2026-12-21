@@ -42,7 +42,7 @@ function scene(t, phone = false) {
   };
   win.ResizeObserver = class { observe() {} };
   const views = [], images = [], ticks = [], draws = [];
-  win.jinghaiSky = { draw: (_, view) => views.push(view), tick: s => ticks.push(s) };
+  win.jinghaiSky = { draw: (_, view) => views.push(view), tick: s => { ticks.push(s); } };
   win.Image = class { constructor() { images.push(this); } };
   // Capture the commands sent to GL. The real shaders run in browser checks.
   const textures = [];
@@ -54,7 +54,9 @@ function scene(t, phone = false) {
     createTexture() {}, bindTexture() {}, texParameteri() {}, bufferData() {}, viewport() {},
     getUniformLocation: (_, name) => name,
     uniform1f: (name, value) => { uniforms[name] = value; },
-    uniform4f() {}, clear() {}, isContextLost: () => false,
+    uniform1i: (name, value) => { uniforms[name] = value; },
+    uniform4f: (name, ...values) => { uniforms[name] = values; },
+    clear() {}, isContextLost: () => false,
     texImage2D: (...args) => textures.push(args.at(-1).src),
     drawElements: (_, count, type, offset) => draws.push({ ...uniforms,count,offset })
   };
@@ -130,4 +132,110 @@ test('水面和天空共享每一帧，封面交接只重绘当前波相且不�
   frame(132);
   assert.equal(ticks.length, 3);
   assert.equal(draws.at(-1).seconds, ticks.at(-1));
+});
+
+test('窄屏落星入水前无扰动，触水后在同帧按原画坐标扩散并衰减', t => {
+  const { win, images, frame, draws } = scene(t, true);
+  images[0].onload();
+  const hit = { x: 958, y: 786, age: -.1, radius: 128, strength: .8 };
+  const tick = win.jinghaiSky.tick = t.mock.fn(() => [hit]);
+  frame(100);
+  assert.equal(draws[0].impactCount, undefined);
+  assert.equal(draws[0]['impacts[0]'], undefined);
+  hit.age = 0;
+  frame(116);
+  assert.equal(draws[1].impactCount, 1);
+  assert.deepEqual(draws[1]['impacts[0]'], [958, 786, 0, 0]);
+  hit.age = .025;
+  frame(141);
+  const energy = draws[2]['impacts[0]'][3];
+  assert.ok(energy > .38 && energy < .4, '触水的前 50 毫秒内逐渐下沉');
+  hit.age = 1.15;
+  frame(157);
+  assert.deepEqual(draws[3]['impacts[0]'], [958, 786, 96, .2]);
+  hit.age = 2.3;
+  frame(173);
+  assert.equal(draws[4].impactCount, 0);
+  assert.equal(draws.length, 5);
+  assert.deepEqual(tick.mock.calls.map(call => call.arguments[0]), draws.map(draw => draw.seconds));
+});
+
+test('落星的镜像先扫过浪峰，在同一帧与形变相遇，消散后重置高光', t => {
+  const { win, images, draws, frame } = scene(t);
+  images[0].onload();
+  const hit = {x:780, y:768, mirrorX:802, mirrorY:830, age:-.07, radius:146, strength:1, radiance:.83};
+  win.jinghaiSky.tick = () => [hit];
+  frame(0);
+  assert.equal(draws[0].mirrorCount,1);
+  assert.deepEqual(draws[0]['mirrors[0]'],[802,830,.83,0]);
+  assert.equal(draws[0].impactCount,undefined);
+  Object.assign(hit,{mirrorX:780, mirrorY:768, age:0, radiance:1.1});
+  frame(16);
+  assert.deepEqual(draws[1]['mirrors[0]'],[780,768,1.1,1]);
+  assert.deepEqual(draws[1]['impacts[0]'],[780,768,0,0]);
+  hit.age = 2.31;
+  frame(32);
+  assert.equal(draws[2].mirrorCount,0);
+  assert.equal(draws[2].impactCount,0);
+});
+
+test('并发入水最多占三个波源，离开看海即清空，空闲时保持单次绘制', t => {
+  const { win, images, frame, draws } = scene(t);
+  images[0].onload();
+  let events = [-1, .3, 2.4, .1, .5, .8].map((age, i) => ({
+    x: 600 + i, y: 770, age, radius: 100, strength: 1
+  }));
+  win.jinghaiSky.tick = () => events;
+  frame(100);
+  assert.equal(draws[0].impactCount, 3);
+  assert.deepEqual([0, 1, 2].map(i => draws[0]['impacts[' + i + ']'][0]), [601, 603, 604]);
+  assert.equal(draws[0]['impacts[3]'], undefined);
+  events = undefined;
+  frame(116);
+  assert.equal(draws[1].impactCount, 0);
+  frame(132);
+  assert.equal(draws.length, 3);
+  assert.equal(draws[2].impactCount, 0);
+});
+
+test('无 WebGL 时反光沿细碎浪尖接近，入水改变已有水波，崖壁和远处保持原样', t => {
+  const { win, doc, cover, frame } = scene(t, true);
+  let strokes, path, events;
+  const ctx = {
+    setTransform() {},
+    clearRect() { strokes = []; },
+    beginPath() { path = []; },
+    moveTo(...args) { path.push(args); },
+    quadraticCurveTo(...args) { path.push(args); },
+    fill() { strokes.push({ path, color: this.fillStyle, alpha: this.globalAlpha }); }
+  };
+  win.HTMLCanvasElement.prototype.getContext = type => type === '2d' ? ctx : null;
+  cover.querySelector('.sea-water').dispatchEvent(new win.Event('webglcontextlost'));
+  win.jinghaiSky.tick = () => events;
+  // Sample the same sea phase so changes come only from starlight.
+  frame(100);
+  const base = strokes;
+  const index = base.findIndex(({ path: [, [x, , , y]] }) => x > 150 && x < 760 && y > 680 && y < 810);
+  assert.ok(index >= 0);
+  const [x, , , y] = base[index].path[1];
+  const event = { x, y, age: -.2, radius: 130, strength: 1, mirrorX: x, mirrorY: y + 53, radiance: 1 };
+  events = [event];
+  frame(100);
+  assert.deepEqual(strokes.slice(0, base.length), base);
+  const reflected = strokes.slice(base.length);
+  assert.ok(reflected.length > 3);
+  assert.ok(reflected.every(({ path, alpha }) => path.length === 3 && path[0][1] > y + 30 &&
+    path[1][2] - path[0][0] < 30 && alpha > 0 && alpha <= 1));
+  event.mirrorY = y;
+  event.age = .05;
+  frame(100);
+  assert.ok(strokes[index].path[0][1] > y, '触水时原浪下沉');
+  assert.ok(strokes.slice(base.length).some(({ path }) => Math.abs(path[0][1] - y) < 8));
+  assert.equal(doc.querySelectorAll('.sea-water').length, 1);
+  events = [{ ...event, age: -.1, mirrorX: 1530, mirrorY: 660 }];
+  frame(100);
+  assert.deepEqual(strokes, base);
+  events = [{ ...event, age: 2.3 }];
+  frame(100);
+  assert.deepEqual(strokes, base);
 });

@@ -22,7 +22,7 @@ const post = {
 };
 const ok = data => ({ ok: true, json: async () => data });
 
-function page(t, fetch = async () => ok([post])) {
+function page(t, fetch = async () => ok([post]), setup) {
   const { window } = new JSDOM('<button data-search-open>搜索</button>' + template, {
     url: 'https://example.org/blog/archives/',
     pretendToBeVisual: true,
@@ -39,6 +39,7 @@ function page(t, fetch = async () => ok([post])) {
     dialog.dispatchEvent(new window.Event('close'));
   };
   window.fetch = t.mock.fn(fetch);
+  setup?.(window);
   window.eval(script);
   const input = select('input');
   function query(value) {
@@ -50,6 +51,81 @@ function page(t, fetch = async () => ok([post])) {
   );
   return { dialog, input, query, key, select, doc, open: select('[data-search-open]'), fetchMock: window.fetch.mock };
 }
+
+function animatedPage(t) {
+  const effects = [];
+  let media;
+  const view = page(t, undefined, window => {
+    media = new window.EventTarget();
+    window.matchMedia = () => media;
+    window.visualViewport = Object.assign(new window.EventTarget(), { height: 780 });
+    window.HTMLElement.prototype.animate = function (frames, options) {
+      const effect = { frames, options, target: this, reverse: t.mock.fn(), cancel: t.mock.fn() };
+      effects.push(effect);
+      return effect;
+    };
+  });
+  const win = view.doc.defaultView;
+  view.open.getBoundingClientRect = () => new win.DOMRect(320, 20, 44, 44);
+  view.dialog.getBoundingClientRect = () => new win.DOMRect(12, 12, 366, 320);
+  return { ...view, win, effects, media };
+}
+
+test('弹出从搜索图标开始，收回中按快捷键原路展开，结束才还原焦点', t => {
+  const { open, dialog, input, doc, key, effects, select, win } = animatedPage(t);
+  open.click();
+  assert.equal(doc.activeElement, input);
+  assert.equal(effects[0].target, select('.search-sheet'));
+  assert.equal(effects[0].frames[0].transform, 'translate(-14px, 8px)');
+  assert.equal(effects[0].frames[0].scale, `${44 / 366} ${44 / 320}`);
+  assert.equal(effects[0].frames.at(-1).opacity, 1, '展开完成保留同一块底板');
+  assert.ok(effects[1].frames.every(frame => !frame.transform));
+  key('Escape', { isComposing: true });
+  assert.equal(effects[0].reverse.mock.callCount(), 0);
+  key('Escape');
+  key('k', { metaKey: true });
+  assert.equal(effects.length, 2);
+  assert.ok(effects.every(effect => effect.reverse.mock.callCount() === 2));
+  effects[0].onfinish();
+  assert.ok(dialog.open);
+  win.visualViewport.height = 360;
+  win.visualViewport.dispatchEvent(new win.Event('resize'));
+  assert.equal(dialog.style.getPropertyValue('--search-height'), '360px');
+  select('[data-search-close]').click();
+  dialog.click();
+  assert.equal(effects[2].options.direction, 'reverse');
+  assert.equal(effects.length, 4);
+  assert.ok(dialog.open);
+  effects[2].onfinish();
+  assert.ok(!dialog.open);
+  assert.equal(doc.activeElement, open);
+  assert.equal(dialog.style.getPropertyValue('--search-height'), '');
+});
+
+test('系统取消和减少动态效果不会留下遮罩，也不会在收回期间打开旧结果', async t => {
+  const { open, dialog, win, key, select, effects, media, query } = animatedPage(t);
+  open.click();
+  await nextTick();
+  effects[0].onfinish();
+  query('日记');
+  const link = select('[data-post-link]');
+  const onClick = t.mock.fn();
+  link.addEventListener('click', onClick);
+  key('Enter');
+  assert.equal(dialog.dispatchEvent(new win.Event('cancel', { cancelable: true })), false);
+  await new Promise(resolve => win.requestAnimationFrame(resolve));
+  assert.ok(dialog.open);
+  assert.equal(onClick.mock.callCount(), 0);
+  assert.equal(link.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true })), false);
+  assert.ok(dialog.open, '退场期间的链接激活不能提前关闭弹窗');
+  media.matches = true;
+  media.dispatchEvent(new win.Event('change'));
+  assert.ok(!dialog.open);
+  open.click();
+  dialog.click();
+  assert.ok(!dialog.open);
+  assert.equal(effects.length, 4);
+});
 
 test('首次打开时按需加载，未完成的请求和已加载的索引都可复用', async t => {
   const { open, select, fetchMock, query, dialog } = page(t);

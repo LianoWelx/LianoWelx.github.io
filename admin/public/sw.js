@@ -1,10 +1,13 @@
 const PREFIX = 'life-of-liano-admin-v';
-const CACHE_NAME = PREFIX + '2';
+const CACHE_NAME = PREFIX + '3';
 const SHELL = [
   '/', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg',
   '/vendor/marked.min.js', '/vendor/purify.min.js', '/markdown.js'
 ];
-const IMAGES = ['/mark.png', '/images/jinghai-day.webp', '/images/jinghai.webp'];
+const IMAGES = [
+  '/mark.png', '/images/jinghai-sunrise.webp', '/images/jinghai-aurora.webp',
+  '/images/jinghai-day.webp', '/images/jinghai.webp'
+];
 
 // Only the public shell enters storage. Never replay cookies or OAuth referrers.
 function asset(path) {
