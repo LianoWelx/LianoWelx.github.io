@@ -6,23 +6,47 @@ body:has(#site-search[open]) { padding-inline-end: var(--search-gutter, 0px); }
   --top: min(16vh, 9rem);
   width: min(37rem, calc(100% - 24px));
   max-width: none;
+  max-height: none;
+  overflow: visible;
   margin: var(--top) auto auto;
   padding: 0;
-  border: 1px solid var(--rim);
+  border: 0;
   border-radius: 23px;
   color: var(--ink);
+  background: transparent;
+}
+
+/* Only the empty surface travels. Keep text and the input at their final size. */
+.search-sheet {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transform-origin: top right;
+  border: 1px solid var(--rim);
+  border-radius: inherit;
   background: var(--surface);
   box-shadow:
     inset 0 1px rgb(255 255 255 / 12%),
     0 0 0 1px rgb(0 0 0 / 5%),
     0 4px 12px var(--shade),
     0 26px 76px -12px rgb(0 0 0 / 28%);
-  transform-origin: top center;
 }
+
+.search-panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  max-height: 72vh;
+  max-height: 72dvh;
+  border: 1px solid transparent;
+  border-radius: inherit;
+}
+
+#site-search[data-closing] .search-panel { pointer-events: none; }
 
 /* Keep the blur inside the panel, leaving the backdrop cheap to fade. */
 @supports (backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)) {
-  #site-search {
+  .search-sheet {
     background: color-mix(in srgb, var(--surface) 60%, var(--glass));
     -webkit-backdrop-filter: blur(24px) saturate(85%);
     backdrop-filter: blur(24px) saturate(85%);
@@ -34,14 +58,7 @@ body:has(#site-search[open]) { padding-inline-end: var(--search-gutter, 0px); }
   #site-search::backdrop { background: rgb(0 0 0 / 42%); }
 }
 @media (prefers-reduced-transparency: reduce) {
-  #site-search { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
-}
-
-.search-panel {
-  display: flex;
-  flex-direction: column;
-  max-height: 72vh;
-  max-height: 72dvh;
+  .search-sheet { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
 }
 
 .search-bar,
@@ -227,9 +244,9 @@ body:has(#site-search[open]) { padding-inline-end: var(--search-gutter, 0px); }
   #search-query { font-size: max(16px, 1rem); }
   .search-feedback { min-height: 34px; }
   /* Some mobile keyboards overlay the viewport without shrinking dvh. */
-  .search-panel:has(#search-query:focus) {
+  .search-panel {
     max-height: 48vh;
-    max-height: min(48svh, calc(100dvh - var(--top) - 12px - env(keyboard-inset-height, 0px)));
+    max-height: min(72svh, calc(var(--search-height, 48svh) - var(--top) - max(12px, env(safe-area-inset-bottom)) - env(keyboard-inset-height, 0px)));
   }
 }
 
@@ -239,9 +256,11 @@ body:has(#site-search[open]) { padding-inline-end: var(--search-gutter, 0px); }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #site-search[open] { animation: search-in .22s var(--ease); }
-  #site-search[open]::backdrop { animation: appear .18s ease-out; }
-  @keyframes search-in { from { opacity: 0; transform: translateY(-3px) scale(.985); } }
+  #site-search[open]::backdrop { transition: opacity .18s ease-out; }
+  #site-search[data-closing]::backdrop { opacity: 0; }
+  @starting-style {
+    #site-search[open]::backdrop { opacity: 0; }
+  }
   .search-list .icon-right { transition: color .16s, transform .2s var(--ease); }
   .search-list a:is(:focus-visible, :hover) .icon-right { transform: translateX(2px); }
 }

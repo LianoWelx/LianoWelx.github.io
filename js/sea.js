@@ -74,6 +74,8 @@
     layout(location=0) in vec3 grid;
     uniform vec4 bounds;
     uniform float horizon, seconds, reflectionX;
+    uniform int impactCount;
+    uniform vec4 impacts[3]; // plate x, y, advancing radius, remaining energy
     out vec2 uv;
     out vec4 light;
     const float f = 1100.0;
@@ -89,6 +91,23 @@
       orbit += drift;
       water += vec3(height * sin(angle), k * drift);
     }
+
+    // A small depression rebounds into a raised rim with a trailing trough.
+    // Keep its profile wide enough for the projected grid even far offshore.
+    float impactLift(vec2 p, vec4 hit) {
+      vec2 delta = p - hit.xy;
+      float aspect = .10 + (hit.y - horizon) * .0005;
+      delta.y /= aspect;
+      float band = max(30., 5.5 / aspect);
+      if (max(abs(delta.x), abs(delta.y)) > hit.z + band) return 0.;
+      float distanceToHit = length(delta);
+      float phase = (distanceToHit - hit.z) / band;
+      float dip = 1. - smoothstep(0., band, distanceToHit);
+      float rim = 1. - smoothstep(0., 1., abs(phase));
+      float trough = 1. - smoothstep(0., 1., abs(phase + 1.));
+      return hit.w * mix(-dip, rim - .55 * trough, smoothstep(0., band, hit.z));
+    }
+
     void main() {
       vec2 p = grid.xy;
       float invZ = (p.y - horizon + 20.0) / (f * eye);
@@ -108,6 +127,11 @@
       light = vec4(clamp(-wave.z * 5., -.48, .48),
                    smoothstep(.016,.098,-wave.z) * gleam * gleam, grid.z,
                    smoothstep(.009,.079,wave.x) * smoothstep(.02,.092,-wave.z));
+      // Let the orbit's returning glint travel on the same moving ridges,
+      // rather than drawing graphic rings over the distant water.
+      float tide = fract(seconds / 10.8 + .76);
+      float distanceFromLight = (p.y-horizon) - tide * 220.;
+      light.y *= 1. + .66 * (1. - smoothstep(0., 38., abs(distanceFromLight)));
       uv = p / vec2(1672.,941.);
       // Horizontal orbital motion steepens the advancing faces. Project the
       // displacement with the same perspective as the undisturbed grid.
@@ -115,14 +139,26 @@
       vec2 drift = vec2(orbit.x, -wave.x) - (p - vec2(836.,horizon-20.)) * (orbit.y / f);
       drift.x *= smoothstep(0., 52., min(p.x, 1672. - p.x));
       p += f * invZ * drift * grid.z;
+      if (impactCount > 0 && grid.z > 0.) {
+        float lift = 0.;
+        for (int i = 0; i < impactCount; ++i) lift += impactLift(grid.xy, impacts[i]);
+        // Move the textured mesh itself. Limit overlapping impacts and use
+        // the same shore fade as the swell, so the rocks stay fixed.
+        lift = clamp(lift, -1.15, 1.15) * grid.z;
+        p.y -= lift * min(2., .65 + f * invZ * .03);
+        light.x += lift * .12;
+      }
       vec2 clip = (p - bounds.xy) / bounds.zw;
       gl_Position = vec4(clip.x * 2.0 - 1.0, 1.0 - clip.y * 2.0, 0., 1.);
     }`;
 
   const fragment = `#version 300 es
     precision highp float;
+    precision highp int;
     uniform sampler2D ocean;
     uniform float night, breath;
+    uniform int impactCount, mirrorCount;
+    uniform vec4 impacts[3], mirrors[3];
     in vec2 uv;
     in vec4 light;
     out vec4 color;
@@ -140,6 +176,42 @@
       lit += halo * light.y * (.14 + .46 * ridge) * (.76 + .45 * breath);
       vec3 foam = mix(vec3(.87,.99,1.),vec3(.06,.94,1.),night);
       lit += foam * light.w * (.035 + ridge * (.085 + .18 * night));
+      // All highlights use the undisturbed texture coordinates interpolated
+      // on the displaced mesh. They move with the swell and fade at the bank.
+      vec2 p = uv * vec2(1672.,941.);
+      vec3 gold = mix(vec3(1.,.64,.26),vec3(1.,.78,.45),night);
+      for (int i = 0; i < mirrorCount; ++i) {
+        vec4 m = mirrors[i];
+        vec2 d = p - m.xy;
+        if (abs(d.x) > 104. || abs(d.y) > 158.) continue;
+        // Reflected light is split by wave direction and the fine, painted
+        // capillaries in the water. Only the faces toward the star catch it.
+        float width = 17. + .24 * abs(d.y);
+        float side = abs(d.x + 19. * face + 7. * (base.b - base.r)) / width;
+        float column = 1. - smoothstep(.0, 1.7, side);
+        float gleam = (.06 + .45 * ridge + .65 * base.g) * (1. + face);
+        float reflection = column * (1. - smoothstep(0., 138., abs(d.y))) * gleam;
+        vec2 spot = d * vec2(.028,.073);
+        float core = max(0., 1. - dot(spot,spot)) * m.w;
+        lit += m.z * (gold * (1.14*reflection + .26*core) + vec3(.78,.66,.5) * core * ridge);
+      }
+      for (int i = 0; i < impactCount; ++i) {
+        vec4 hit = impacts[i];
+        vec2 d = p - hit.xy;
+        float aspect = .10 + (hit.y - 639.) * .0005;
+        if (abs(d.x) > hit.z+49. || abs(d.y) > hit.z*aspect+12.) continue;
+        // The passage of the crest first shades a trough, then catches
+        // light in the grain already present on the water. Never ink a line.
+        d.x += 8. * face;
+        d.y = (d.y + face*4. + (ridge-.5)*2.) / aspect;
+        float phase = length(d) - hit.z;
+        float slope = 1. - smoothstep(0., 15., abs(phase));
+        slope += .52 * (1. - smoothstep(0., 11., abs(phase + 29.)));
+        float hollow = 1. - smoothstep(0., 17., abs(phase + 13.));
+        float sunward = clamp(.14 + ridge*.63 + face*.8 + base.g*.31, .04, 1.);
+        lit *= 1. - hit.w * hollow * .40;
+        lit += mix(gold, halo, .72) * hit.w * slope * sunward * (.52 + .28*night);
+      }
       float alpha = smoothstep(0.,1.,light.z);
       color = vec4(clamp(lit,0.,1.) * alpha, alpha);
     }`;
@@ -203,6 +275,33 @@
     const uniform = name => gl.getUniformLocation(program, name);
     const clock = uniform('seconds');
     const glow = uniform('breath');
+    const impactCount = uniform('impactCount');
+    const impacts = [0, 1, 2].map(i => uniform('impacts[' + i + ']'));
+    const mirrorCount = uniform('mirrorCount');
+    const mirrors = [0, 1, 2].map(i => uniform('mirrors[' + i + ']'));
+    let activeHits = 0, reflected = 0;
+    function updateImpacts(events) {
+      let used = 0, lights = 0;
+      // The same sky clock and radius curve drive the foam and the mesh.
+      for (let i = 0; i < events?.length && used < impacts.length; i++) {
+        const { x, y, age, radius, strength, mirrorX, mirrorY, radiance } = events[i];
+        if (radiance > .006 && age < 2.3 && mirrorY <= height + 125 && lights < mirrors.length) {
+          gl.uniform4f(mirrors[lights++], mirrorX, mirrorY, radiance, Math.max(0, 1-(mirrorY-y)/40));
+        }
+        if (age < 0 || age >= 2.3 || strength <= 0) continue;
+        const remaining = (1 - age / 2.3) ** 2;
+        gl.uniform4f(impacts[used++], x, y, radius * (1 - remaining),
+          strength * remaining * Math.min(1, age / .05));
+      }
+      if (used !== activeHits) {
+        gl.uniform1i(impactCount, used);
+        activeHits = used;
+      }
+      if (lights !== reflected) {
+        gl.uniform1i(mirrorCount, lights);
+        reflected = lights;
+      }
+    }
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.enableVertexAttribArray(0);
     gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 0, 0);
@@ -240,11 +339,12 @@
         };
         image.src = link.href;
       },
-      draw(seconds) {
+      draw(seconds, events) {
         if (!ready || !count) return;
         gl.clear(gl.COLOR_BUFFER_BIT);
         gl.uniform1f(clock, seconds);
         gl.uniform1f(glow, pulse(seconds));
+        updateImpacts(events);
         gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, first * grid.indices.BYTES_PER_ELEMENT);
       }
     };
@@ -256,14 +356,85 @@
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     let plate;
+    function crest(x, y, span, lift, thickness) {
+      ctx.beginPath();
+      ctx.moveTo(x - span, y);
+      ctx.quadraticCurveTo(x, y - lift, x + span, y);
+      ctx.quadraticCurveTo(x, y - lift - thickness, x - span, y);
+      ctx.fill();
+    }
+
+    // Sample the same depression, advancing lip and trough as the mesh.
+    // A long crest starts moving when the front reaches its near shoulder.
+    const hits = [{}, {}, {}];
+    function liftAt(hit, x, y, span = 0) {
+      if (!hit.energy) return 0;
+      const dx = Math.max(0, Math.abs(x - hit.x) - span * .65);
+      const dy = (y - hit.y) / hit.aspect;
+      const distance = Math.sqrt(dx * dx + dy * dy);
+      const phase = (distance - hit.front) / hit.band;
+      const rim = Math.max(0, 1 - Math.abs(phase));
+      const trough = Math.max(0, 1 - Math.abs(phase + 1));
+      const dip = Math.max(0, 1 - distance / hit.band);
+      const rise = Math.min(1, hit.front / hit.band);
+      return hit.energy * (rise * (rim * rim - .55 * trough) - (1 - rise) * dip);
+    }
+
+    // Light up short facets fixed to the water, not to the falling star.
+    // Only visit cells in reach of the reflection or the moving wavefront.
+    function glints(hit, seconds) {
+      const { mirrorX, mirrorY, radiance } = hit;
+      if (!radiance && !hit.energy) return;
+      const cx = hit.energy ? hit.x : mirrorX, cy = hit.energy ? hit.y : mirrorY;
+      const rx = Math.max(60, hit.front + hit.band + 12);
+      const ry = Math.max(22, rx * hit.aspect + 4);
+      const top = Math.max(horizon + 3, cy - ry);
+      const bottom = Math.min(height, cy + Math.max(64, ry));
+      for (let row = Math.ceil(top / 4); row <= bottom / 4; row++) {
+        const bank = coast(row * 4);
+        const end = Math.min(bank - 18, cx + rx);
+        for (let col = Math.ceil((cx - rx) / 16); col <= end / 16; col++) {
+          const seed = row * 2.61 + col * 4.13 + row * col * .173;
+          const tilt = Math.sin(seed + seconds * 2.6);
+          const x = col * 16 + 6 * Math.sin(seed * 3.2) + tilt * 2;
+          const y = row * 4 + 1.25 * Math.cos(seed + seconds * 1.3);
+          const dy = y - mirrorY;
+          const path = Math.max(0, 1 - Math.abs(dy) / (dy > 0 ? 58 : 16));
+          const shine = radiance * path * Math.max(0, 1 - Math.abs(x - mirrorX) / (18 + Math.abs(dy) * .55));
+          const lift = liftAt(hit, x, y);
+          const alpha = (shine + .33 * Math.abs(lift)) * (.56 + .43 * tilt);
+          if (alpha < .022) continue;
+          ctx.globalAlpha = Math.min(.9, alpha) * Math.min(1, (bank - x - 9) / 46);
+          ctx.fillStyle = lift < -.1 && shine < .05 ? '#06202e' : alpha > .31 ? '#fffce3' : '#ffce85';
+          crest(x, y - 1.6 * lift, 6 + 4 * tilt + 2 * lift, tilt * 1.3, 1.5 + alpha * 2);
+        }
+      }
+    }
+
     return {
       resize(view) {
         plate = view.plate;
         const rx = canvas.width / view.w, ry = canvas.height / (view.h - view.top);
         ctx.setTransform(view.scale * rx, 0, 0, view.scale * ry, view.x * rx, (view.y - view.top) * ry);
       },
-      draw(seconds) {
+      draw(seconds, events) {
         ctx.clearRect(0, plate.horizon - 2, width, height - plate.horizon + 4);
+        let count = 0;
+        for (let i = 0; i < events?.length && count < hits.length; i++) {
+          const source = events[i];
+          if (source.age >= 2.3) continue;
+          const hit = hits[count++];
+          hit.x = source.x;
+          hit.y = source.y;
+          hit.mirrorX = source.mirrorX ?? hit.x;
+          hit.mirrorY = source.mirrorY ?? hit.y;
+          hit.radiance = source.radiance ?? 0;
+          hit.aspect = .10 + (source.y - horizon) * .0005;
+          hit.band = Math.max(30, 5.5 / hit.aspect);
+          const age = Math.max(0, source.age), remaining = (1 - age / 2.3) ** 2;
+          hit.front = source.radius * (1 - remaining);
+          hit.energy = source.strength * remaining * Math.min(1, age / .05);
+        }
         const breath = pulse(seconds);
         for (let i = 1; i <= 88; i++) {
           const z = 1 - (i * .618034 + seconds * .043) % 1;
@@ -272,19 +443,21 @@
           const y = plate.horizon + depth * 316 - 30 + depth * 6 * Math.sin(i + seconds);
           const fade = Math.min(1, (coast(y) - x) / 90, (1 - z) * 7, z * 20);
           if (fade <= 0) continue;
-          const span = (60 + (i % 7) * 15) * depth;
-          const lift = depth * (2 + 3 * Math.sin(seconds * 1.6 + i));
+          let span = (60 + (i % 7) * 15) * depth;
+          let lift = depth * (2 + 3 * Math.sin(seconds * 1.6 + i));
+          let rise = 0;
+          for (let j = 0; j < count; j++) rise += liftAt(hits[j], x, y, span);
+          rise = Math.max(-1, Math.min(1, rise)) * fade;
+          span *= 1 + .15 * rise;
+          lift += 3 * rise;
           const gleam = Math.max(0, 1 - Math.abs(x - plate.reflection) / 120);
           ctx.globalAlpha = fade * (.09 + .07 * Math.sin(i + seconds * 1.7)) * (1 + breath * gleam);
           for (const sign of [-1, 1]) {
             ctx.fillStyle = sign === 1 ? (plate === night ? '#80f6ff' : '#fff1d6') : '#032134';
-            ctx.beginPath();
-            ctx.moveTo(x - span, y);
-            ctx.quadraticCurveTo(x, y - lift, x + span, y);
-            ctx.quadraticCurveTo(x, y - lift - sign * depth * 8, x - span, y);
-            ctx.fill();
+            crest(x, y - 1.5 * rise, span, lift, sign * depth * 8);
           }
         }
+        for (let i = 0; i < count; i++) glints(hits[i], seconds);
       }
     };
   }
@@ -313,8 +486,8 @@
   function frame(now) {
     if (previous !== undefined) time += Math.min(50, now - previous) / 1000;
     previous = now;
-    renderer.draw(time);
-    window.jinghaiSky?.tick?.(time);
+    const events = window.jinghaiSky?.tick?.(time);
+    renderer.draw(time, events);
     request = requestAnimationFrame(frame);
   }
 

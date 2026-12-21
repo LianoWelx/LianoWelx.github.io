@@ -164,7 +164,7 @@ body > :is(main, footer) {
 .brand { margin-right: auto; gap: 6px; font: 650 1.1875rem/1 var(--headline); letter-spacing: -.045em; }
 .brand-mark { --icon: url('../icons/orbit.svg'); width: 29px; height: 29px; }
 .brand:hover { color: inherit; }
-#site-nav, .site-header .icon-button, .enter, .sea-toggle::before {
+#site-nav, .site-header .icon-button, .sea-toggle::before {
   -webkit-backdrop-filter: saturate(148%) blur(16px);
   backdrop-filter: saturate(148%) blur(16px);
   background: linear-gradient(150deg,var(--gleam), transparent 30%,transparent 75%,var(--shine)), var(--glass);

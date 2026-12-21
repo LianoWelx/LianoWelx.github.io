@@ -57,13 +57,6 @@
         { opacity: .11, transform: 'scale(.54)' }
       ], 2350 + i % 5 * 619, i * .618 % 1, 'ease-in-out');
     });
-    const streak = (x, y, size, opacity, offset) => ({
-      transform: 'translate(' + x + 'px,' + y + 'px) rotate(-32deg) scaleX(' + size + ')', opacity, offset
-    });
-    loop(add('sky-meteor'), [
-      streak(1290,112,.1,0,0), streak(1180,181,.76,.72,.019),
-      streak(976,309,1,.87,.046), streak(755,447,.35,0,.089), streak(755,447,.35,0,1)
-    ], 21200, .92);
   }
 
   function gulls() {
@@ -111,8 +104,8 @@
     }
   }
 
-  // Project a light wake onto the foreshortened water. The bright part of
-  // the orbit reaches the water just as the first ring forms.
+  // The light reaches the horizon in phase with the orbit. The ocean
+  // itself carries its reflection on wave crests below that point.
   const period = 10800, orbitPhase = .76;
   function wake(night) {
     const glow = add('orbit-foot');
@@ -121,16 +114,6 @@
     const pulse = (offset,opacity,k) => ({offset,opacity,transform:'scale('+k+')'});
     loop(glow,[pulse(0,.87,1),pulse(.056,1,1.27),pulse(.23,.08,.91),pulse(.89,.17,.72),pulse(1,.87,1)],
       period, orbitPhase);
-    for (let i=0; i<3; i++) {
-      const ripple = add('tidal-ring');
-      ripple.style.left = glow.style.left;
-      ripple.style.top = (current.horizon + 9) + 'px';
-      const ring = (offset, opacity, k, dy) => ({
-        offset, opacity, transform: 'translateY('+dy+'px) scale('+k+')'
-      });
-      loop(ripple, [ring(0,0,.07,0),ring(.068,.72,.27,2),ring(.22,.34,.68,9),
-        ring(.435,0,1.2,21),ring(1,0,1.2,21)],period,orbitPhase - i*.041);
-    }
   }
 
   // The lantern catches the wind a beat after the fabric. Small canvas
@@ -234,80 +217,78 @@
     };
   }
 
-  // In the optional viewing mode a tap casts a single star. Compute its
-  // trajectory once; playback uses transforms and needs no additional loop.
-  const splashes = new Set();
+  // The clock is provided by the sea, including on low-power devices. Only
+  // read the camera position on launch, never in the flight or ripple loops.
+  const splashes = [];
+  const hits = [];
+  let clock = 0, nextStar = 1.6, sequence = 0;
+  const root = document.documentElement;
   function clearSplashes() {
-    for (const remove of splashes) remove();
+    for (const effect of splashes) effect.remove();
+    hits.length = splashes.length = 0;
   }
-  function cast(x,y) {
-    if (!current || frame.hidden || !frame.isConnected) return;
+
+  function cast(x, y, automatic = false) {
+    if (!current || frame.hidden || !frame.isConnected || !window.jinghaiStarfall) return;
+    const cover = frame.closest('.cover');
+    const host = cover || frame;
+    const view = host.getBoundingClientRect();
     const box = field.getBoundingClientRect();
+    const w = view.width || innerWidth, h = view.height || innerHeight;
     const scale = box.width / 1672;
-    if (!scale) return;
-    const sx = (x - box.left) / scale;
-    const sy = (y - box.top) / scale;
-    const water = current.horizon;
-    const airborne = sy < water;
-    const depth = airborne ? 85 : Math.min(278,Math.max(12,sy-water));
-    const bank = (coastline?.(water+depth) ?? 1220) - 23;
-    const tx = Math.max(26,box.left + scale*Math.min(bank, sx-(airborne ? 172 : 0)));
-    const ty = Math.min(innerHeight-14,box.top + scale*(water + depth));
-    const flight = airborne ? Math.min(1150,480+Math.hypot(tx-x,ty-y)*.88) : 0;
-    if (splashes.size >= 3) splashes.values().next().value();
-    const burst = document.createElement('span');
-    burst.className = 'star-drop';
-    burst.setAttribute('aria-hidden','true');
-    document.body.append(burst);
-    const effects = [];
-    const remove = () => {
-      splashes.delete(remove);
-      for (const fx of effects) fx.cancel();
-      burst.remove();
-    };
-    splashes.add(remove);
-    const animate = (name, keys, duration, delay, easing='linear') => {
-      const el = document.createElement('i');
-      el.className = name;
-      burst.append(el);
-      const fx = el.animate(keys, { duration, delay, easing, fill:'both' });
-      effects.push(fx);
-      return fx;
-    };
-    const pose = (x,y,opacity,k=1,angle=0) => ({
-      opacity, transform: 'translate('+x+'px,'+y+'px) rotate('+angle+'rad) scale('+k+')'
+    const left = box.left - view.left, top = box.top - view.top;
+    const night = field.classList.contains('night');
+    if (!scale || (!cover && view.top < -15)) return;
+    if (automatic) {
+      // Keep the path clear of the title and the traveller. Vary its origin
+      // between passes, but keep the far reflection on visible water.
+      const step = (sequence++ * .618) % 1;
+      const mobile = w < 700;
+      x = w * ((mobile ? .72 : .78) - .24*step);
+      y = Math.max(cover ? 52 : 68, (top + current.horizon*scale) * (mobile ? .37 : .22) + step*h*.06);
+      if (y >= top + current.horizon*scale - 60) return;
+    }
+    const effect = window.jinghaiStarfall({
+      host, w, h, scale, left, top, clock, night, x, y, coast:coastline, horizon:current.horizon,
+      reflection:current.reflection, strength:automatic ? (cover ? .9 : .6) : 1
     });
-    if (airborne) {
-      const dx = tx-x, dy = ty-y;
-      const keys = Array.from({length:25}, (_,i) => {
-        const p = i/24;
-        return pose(x+p*dx, y+dy*p*(.16+.84*p),Math.min(1,p*9),
-          .12+.87*p,Math.atan2((.16+1.68*p)*dy,dx));
-      });
-      keys.push(pose(tx,ty,0,.04));
-      animate('spark',keys,flight,0);
+    if (!effect) return;
+    if (splashes.length >= 3) splashes.shift().remove();
+    splashes.push(effect);
+    if (!automatic) nextStar = clock + 18;
+  }
+
+  function advance(time) {
+    clock = time;
+    const mode = root.dataset.cover;
+    if (mode && mode !== 'open') {
+      if (splashes.length) clearSplashes();
+      return;
     }
-    const size = Math.max(.55,Math.min(1.3,scale*(.7+depth/170)));
-    for (let i=0; i<12; i++) {
-      const v = 14+Math.sin(7.3*i)*9;
-      const dx = Math.cos(i*2.4)*(17+2*i)*size;
-      const keys = Array.from({length:15}, (_,n) => {
-        const p = n/14;
-        return pose(tx+p*dx,ty-4*v*size*p*(1-p),n===0 ? 0 : 1-p*p);
-      });
-      animate('drop',keys,335+v*11,flight);
+    if (time >= nextStar && !splashes.length &&
+        (field.classList.contains('night') || root.hasAttribute('data-watch'))) {
+      nextStar = time + 18 + sequence % 4;
+      cast(0,0,true);
     }
-    for (let i=0; i<3; i++) {
-      const fx = animate('ripple', [pose(tx,ty,0,.018),pose(tx,ty,.87,.19*size),
-        pose(tx,ty+1,.39,.59*size),pose(tx,ty+3,0,size)],1480,flight+155*i,'cubic-bezier(.21,.58,.18,1)');
-      if (i===2) fx.onfinish = remove;
+    if (!splashes.length) return;
+    hits.length = 0;
+    for (let i=0; i<splashes.length;) {
+      const effect = splashes[i];
+      if (effect.paint(time)) {
+        hits.push(effect.hit);
+        i++;
+      } else {
+        effect.remove();
+        splashes.splice(i,1);
+      }
     }
+    return hits;
   }
   const watch = document.querySelector('.watch-sea');
+  let watchMode;
   if (watch) {
     const cover = document.querySelector('.cover');
     const label = cover.getAttribute('aria-label');
-    const root = document.documentElement;
     const text = watch.querySelector('span');
     const reduced = matchMedia('(prefers-reduced-motion: reduce)');
     const hint = document.createElement('span');
@@ -316,46 +297,60 @@
     hint.textContent = '轻点天空，落星入海';
     cover.append(hint);
     watch.hidden = false;
-    function mode(on) {
+    let returnToList;
+    watchMode = (on, onReturn) => {
+      returnToList = onReturn;
       root.toggleAttribute('data-watch',on);
       watch.setAttribute('aria-pressed',String(on));
+      watch.setAttribute('aria-label', onReturn ? '返回文章列表' : on ? '返回封面' : '看海');
       text.textContent = on ? '返回' : '看海';
       const enabled = !reduced.matches && !root.hasAttribute('data-still');
       hint.hidden = !enabled;
       cover.setAttribute('aria-label', on ? (enabled ? '轻点天空落星，点海面泛起涟漪，按 Esc 返回' : '看海，按 Esc 返回') : label);
-      if (!on) clearSplashes();
-    }
-    watch.addEventListener('click', () => mode(!root.hasAttribute('data-watch')));
+      // Entering watch mode on the same cover keeps an airborne star alive.
+      if (!on || onReturn) clearSplashes();
+      if (!splashes.length) nextStar = clock + (on ? 1.6 : 14);
+    };
+    watch.addEventListener('click', () => {
+      if (returnToList) return returnToList();
+      watchMode(!root.hasAttribute('data-watch'));
+    });
     window.addEventListener('keydown',event => {
       if (root.hasAttribute('data-watch') && event.key==='Escape') {
-        mode(false);
-        watch.focus();
+        if (returnToList) return returnToList();
+        watchMode(false);
+        watch.focus({ preventScroll: true });
       }
     });
     cover.addEventListener('click', event => {
       if (!root.hasAttribute('data-watch')) return;
       event.preventDefault();
-      if (reduced.matches || root.hasAttribute('data-still')) return;
+      if (reduced.matches || root.hasAttribute('data-still') || root.dataset.cover === 'watching') return;
       hint.hidden = true;
       cast(event.detail ? event.clientX : innerWidth*.74, event.detail ? event.clientY : innerHeight*.4);
     });
-    for (const event of ['hashchange','pagehide']) window.addEventListener(event,() => mode(false));
+    for (const event of ['hashchange','pagehide']) window.addEventListener(event,() => watchMode(false));
     window.addEventListener('resize', clearSplashes);
   }
 
   let scarf, aurora, coastline;
 
   window.jinghaiSky = {
+    watchMode,
+    clearSplashes,
     tick(time) {
       if (!frame.hidden) {
         scarf?.(time);
         aurora?.(time);
+        return advance(time);
       }
     },
     draw(canvas, { plate, x, y, scale, coast }, night) {
       coastline = coast;
+      clearSplashes();
       if (plate !== current) {
         current = plate;
+        nextStar = clock + 1.6;
         for (const effect of animations.splice(0)) effect.cancel();
         field.replaceChildren();
         field.classList.toggle('night',night);

@@ -6,9 +6,16 @@
   window.addEventListener('DOMContentLoaded', () => {
     const cover = document.querySelector('.cover');
     const main = document.querySelector('main');
+    const art = cover.querySelector('.cover-art');
+    const sea = document.querySelector('.seascape');
+    const openSea = document.querySelector('.open-sea');
+    const watch = document.querySelector('.watch-sea');
+    const sky = window.jinghaiSky;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     let animation;
     let width;
+    let viewing = false;
+    let returning = false;
     const layers = [];
     const rhythms = {
       silk:   { duration: 820, easing: 'cubic-bezier(.3,.07,.18,1)', lead: 0,    reveal: .32, lift: 16 },
@@ -18,6 +25,8 @@
     };
 
     function stop() {
+      root.removeAttribute('data-returning');
+      root.style.removeProperty('--sea-gutter');
       if (!animation) return;
       animation.onfinish = null;
       animation.cancel();
@@ -28,8 +37,19 @@
     }
 
     function done() {
-      root.removeAttribute('data-cover');
       stop();
+      if (root.dataset.cover === 'watching') {
+        if (viewing) {
+          root.dataset.cover = 'open';
+          watch.focus({ preventScroll: true });
+          return;
+        }
+        sky.watchMode(false);
+        root.removeAttribute('data-cover');
+        openSea.focus({ preventScroll: true });
+        return;
+      }
+      root.removeAttribute('data-cover');
     }
 
     // Use the same cover-fit geometry as the sea renderer. Match the actual
@@ -44,24 +64,19 @@
     }
 
     // Sample before cancelling the initial rise. A quick click can land on
-    // any frame, including before the subtitle or the button has appeared.
+    // any frame, including before the subtitle or the chevron has appeared.
     function snapshot() {
       const start = new Map();
-      for (const el of document.querySelectorAll('.cover-copy > *, .cover .brand, .enter, .sea-toggle')) {
+      for (const el of document.querySelectorAll('.cover-copy > *, .cover .brand, .cover-cue, .sea-toggle')) {
         start.set(el, { box: el.getBoundingClientRect(), opacity: getComputedStyle(el).opacity || '1' });
       }
       return start;
     }
 
     function settle(start, rhythm) {
-      const art = cover.querySelector('.cover-art');
-      const sea = document.querySelector('.seascape');
       if (!art || !sea) return cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 300 });
       const from = plate(art);
       const to = plate(sea);
-      const ratio = to.scale / from.scale;
-      const dx = to.x - from.box.left - (from.x - from.box.left) * ratio;
-      const dy = to.y - from.box.top - (from.y - from.box.top) * ratio;
       const silk = rhythm === rhythms.silk;
       const { duration, easing, lead, reveal, lift } = rhythm;
       const timing = { duration, easing, fill: 'both' };
@@ -86,7 +101,7 @@
         if (el.matches('.brand')) {
           const brand = document.querySelector('.site-header .brand');
           if (brand) queue(brand, [{ transform: translate(first.box, brand.getBoundingClientRect()) }, { transform: 'none' }]);
-        } else if (el.matches('.enter')) {
+        } else if (el.matches('.cover-cue')) {
           queue(el, [initial, { transform: initial.transform + ' scale(.97)', opacity: 0 }], 0, .22);
         } else if (el.matches('.sea-toggle')) {
           // Move the pause control only while invisible, leaving room for search.
@@ -109,6 +124,14 @@
         queue(el, [{ opacity: 0, translate: '0 ' + (nav ? -5 : lift) + 'px' },
           { opacity: 1, translate: '0 0' }], delay, nav ? .86 : 1);
       }
+      for (const args of moves) layers.push(args[0].animate(args[1], args[2]));
+      return fly(from, to, timing, silk);
+    }
+
+    function fly(from, to, timing, silk, expand = false, edge = to.box.bottom) {
+      const ratio = to.scale / from.scale;
+      const dx = to.x - from.box.left - (from.x - from.box.left) * ratio;
+      const dy = to.y - from.box.top - (from.y - from.box.top) * ratio;
       // Keep the live plate opaque to the last pixel. An early dissolve would
       // show two different horizons and leave the water motionless at the end.
       const camera = [{ transform: 'none' }];
@@ -126,17 +149,105 @@
         }
       }
       camera.push({ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + ratio + ')' });
-      queue(art, camera);
-      const bottom = Math.max(0, innerHeight - to.box.bottom);
+      const bottom = Math.max(0, innerHeight - edge);
       const radius = getComputedStyle(sea.closest('.horizon') || sea).borderBottomLeftRadius || '0px';
-      for (const args of moves) layers.push(args[0].animate(args[1], args[2]));
-      return cover.animate([
+      const crop = [
         { clipPath: 'inset(0 0 0 0 round 0 0 0 0)' },
         { clipPath: 'inset(0 0 ' + bottom + 'px 0 round 0 0 ' + radius + ' ' + radius + ')' }
-      ], timing);
+      ];
+      if (expand) {
+        reverseFrames(camera);
+        crop.reverse();
+      }
+      layers.push(art.animate(camera, timing));
+      return cover.animate(crop, timing);
+    }
+
+    function reverseFrames(frames) {
+      frames.reverse();
+      for (const frame of frames) if (frame.offset != null) frame.offset = 1 - frame.offset;
+    }
+
+    // The viewer borrows the existing cover and sea clock. Preserve the
+    // journal scroll position, including any scroll-driven parallax.
+    function view(on, instant = false) {
+      returning = false;
+      if (viewing === on) return;
+      viewing = on;
+      if (!on) sky.clearSplashes();
+      if (animation && root.dataset.cover === 'watching' && animation.reverse && !instant) {
+        for (const effect of [...layers, animation]) effect.reverse();
+        return;
+      }
+      stop();
+      if (on) sky.watchMode(true, leaveSea);
+      const moving = !instant && !motion.matches && cover.animate;
+      let to, edge, title, pause;
+      if (moving) {
+        // Measure the list before locking scroll and disabling its timeline.
+        root.removeAttribute('data-cover');
+        to = plate(sea);
+        edge = sea.closest('.horizon').getBoundingClientRect().bottom;
+        const copy = getComputedStyle(main.querySelector('.hero > div'));
+        title = { opacity: copy.opacity || '1', transform: copy.transform || 'none' };
+        pause = document.querySelector('.sea-toggle').getBoundingClientRect();
+        root.style.setProperty('--sea-gutter', Math.max(0, innerWidth - root.clientWidth) + 'px');
+      }
+      root.dataset.cover = 'watching';
+      root.toggleAttribute('data-returning', !on);
+      if (!moving) return done();
+      width = innerWidth;
+      const { duration, easing } = rhythms[root.dataset.motion] || rhythms.silk;
+      const timing = { duration, easing, fill: 'both' };
+      cover.style.setProperty('--cover-height', innerHeight + 'px');
+      cover.style.setProperty('--flight', duration + 'ms');
+      const toggle = document.querySelector('.sea-toggle');
+      const end = toggle.getBoundingClientRect();
+      const delta = 'translate(' + (pause.left - end.left) + 'px,' + (pause.top - end.top) + 'px)';
+      const from = plate(art);
+      function move(el, frames) {
+        if (!on) reverseFrames(frames);
+        layers.push(el.animate(frames, timing));
+      }
+      move(document.querySelector('.site-header'), [
+        { opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-7px)', offset: .34 }, { opacity: 0 }
+      ]);
+      move(main.querySelector('.hero > div'), [
+        title, { opacity: 0, transform: 'translateY(-12px)', offset: .32 }, { opacity: 0 }
+      ]);
+      move(toggle, [
+        { opacity: 1, transform: delta }, { opacity: 0, transform: delta, offset: .2 },
+        { opacity: 0, transform: 'none', offset: .68 }, { opacity: 1, transform: 'none' }
+      ]);
+      move(watch, [
+        { opacity: 0 }, { opacity: 0, offset: .68 }, { opacity: 1 }
+      ]);
+      animation = fly(from, to, timing, true, on, edge);
+      animation.onfinish = done;
+    }
+
+    function leaveSea() {
+      if (!viewing || returning) return;
+      if (!history.state?.jinghaiSea) return view(false);
+      returning = true;
+      history.back();
+    }
+
+    if (openSea && sky?.watchMode) {
+      openSea.hidden = false;
+      openSea.addEventListener('click', () => {
+        if (root.hasAttribute('data-cover')) return;
+        // Keep the public URL at #posts. Back dismisses the viewer, and
+        // opening it again replaces the previous forward entry.
+        try { history.pushState({ ...history.state, jinghaiSea: true }, ''); } catch {}
+        view(true);
+      });
+      window.addEventListener('popstate', () => view(Boolean(history.state?.jinghaiSea)));
+      if (history.state?.jinghaiSea) view(true, true);
     }
 
     function sync() {
+      if (viewing) return;
       if (!location.hash) {
         stop();
         root.dataset.cover = 'open';
@@ -167,8 +278,15 @@
       // keeps its measured height and scrolls together with the content.
       if (animation && width !== innerWidth) done();
     });
-    window.addEventListener('pagehide', () => { if (animation) done(); });
-    window.addEventListener('pageshow', event => { if (event.persisted) sync(); });
+    window.addEventListener('pagehide', () => {
+      if (animation) done();
+      if (viewing) view(false, true);
+    });
+    window.addEventListener('pageshow', event => {
+      if (!event.persisted) return;
+      if (openSea && sky?.watchMode && history.state?.jinghaiSea) view(true, true);
+      else sync();
+    });
     motion.addEventListener?.('change', () => { if (motion.matches && animation) done(); });
     if (location.hash && root.hasAttribute('data-cover')) sync();
   });
