@@ -4,7 +4,8 @@
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const images = [...document.querySelectorAll('.post-item .post-art img, .reader .post-art img')];
   const active = new Map();
-  const seen = new WeakSet();
+  const seen = new Set();
+  let observer;
   let entering = false;
   const visible = img => {
     const box = img.getBoundingClientRect();
@@ -68,9 +69,10 @@
   }
 
   function reveal(img) {
-    if (reduced.matches || document.hidden || !img.complete || !img.naturalWidth ||
+    if (!entering || reduced.matches || document.hidden || !img.complete || !img.naturalWidth ||
         seen.has(img) || !visible(img)) return;
     seen.add(img);
+    observer?.unobserve(img);
     const canvas = document.createElement('canvas');
     canvas.className = 'tide-pixels';
     canvas.setAttribute('aria-hidden', 'true');
@@ -98,17 +100,19 @@
   }
 
   const stopAll = () => active.forEach(stop => stop());
-  if (!images.length || reduced.matches) return;
-  for (const name of ['pagehide', 'pageswap', 'resize']) window.addEventListener(name, stopAll);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAll(); });
-  reduced.addEventListener?.('change', stopAll);
-
-  // A shared photograph already has an entrance during a native page transition.
+  if (!images.length) return;
+  // Mobile address bars change the viewport height during a scroll. The
+  // image crop is still valid unless the layout changes width.
+  let width = innerWidth;
+  window.addEventListener('resize', () => {
+    if (width === innerWidth) return;
+    width = innerWidth;
+    stopAll();
+  });
+  for (const img of images) {
+    if (!img.complete) img.addEventListener('load', () => reveal(img), { once: true });
+  }
   let shared = false;
-  window.addEventListener('pagereveal', event => {
-    if (event.viewTransition && !root.dataset.cover) shared = true;
-  }, { once: true });
-
   function observe() {
     if (entering || shared || reduced.matches) return;
     entering = true;
@@ -116,18 +120,69 @@
       images.forEach(img => reveal(img));
       return;
     }
-    const observer = new IntersectionObserver(entries => {
+    observer ??= new IntersectionObserver(entries => {
       for (const entry of entries) {
-        if (!entry.isIntersecting || !entry.target.complete) continue;
-        reveal(entry.target);
-        if (seen.has(entry.target)) observer.unobserve(entry.target);
+        if (entry.isIntersecting) reveal(entry.target);
       }
     }, { threshold: [0, .08] });
-    for (const img of images) {
-      if (!img.complete) img.addEventListener('load', () => reveal(img), { once: true });
-      observer.observe(img);
-    }
+    for (const img of images) observer.observe(img);
   }
+
+  // An archive gets one reveal per image per visit. The same restored page
+  // can receive pageshow, visibilitychange and pagereveal in a single frame.
+  if (document.querySelector('main .archive-bar')) {
+    let pending, transition;
+    function suspend() {
+      if (pending !== undefined) cancelAnimationFrame(pending);
+      pending = undefined;
+      entering = false;
+      observer?.disconnect();
+      stopAll();
+      seen.clear();
+    }
+    function resume() {
+      if (entering || pending !== undefined || transition || reduced.matches || document.hidden) return;
+      pending = requestAnimationFrame(() => {
+        pending = undefined;
+        if (!document.hidden) observe();
+      });
+    }
+    function leave() {
+      transition = null;
+      suspend();
+    }
+    window.addEventListener('pageswap', leave);
+    window.addEventListener('pagehide', leave);
+    window.addEventListener('pageshow', event => { if (event.persisted) resume(); });
+    window.addEventListener('pagereveal', event => {
+      const incoming = event.viewTransition;
+      if (!incoming?.finished) return resume();
+      // Start under the page fade, before a sharp image can flash. If the
+      // photo itself is moving back from the reader, let it settle first.
+      suspend();
+      transition = incoming;
+      const movingPhoto = images.some(img => img.parentElement.style.viewTransitionName === 'entry-art');
+      const start = movingPhoto ? incoming.finished : incoming.ready || incoming.finished;
+      function settled() {
+        if (transition !== incoming) return;
+        transition = null;
+        resume();
+      }
+      start.then(settled, settled);
+    });
+    document.addEventListener('visibilitychange', () => document.hidden ? suspend() : resume());
+    reduced.addEventListener?.('change', () => reduced.matches ? suspend() : resume());
+    resume();
+    return;
+  }
+
+  // A shared photograph already has an entrance on the home and reader pages.
+  for (const name of ['pagehide', 'pageswap']) window.addEventListener(name, stopAll);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) stopAll(); });
+  reduced.addEventListener?.('change', stopAll);
+  window.addEventListener('pagereveal', event => {
+    if (event.viewTransition && !root.dataset.cover) shared = true;
+  }, { once: true });
   if (root.dataset.cover) {
     const cover = new MutationObserver(() => {
       if (root.dataset.cover === 'entering' || !root.dataset.cover) {
