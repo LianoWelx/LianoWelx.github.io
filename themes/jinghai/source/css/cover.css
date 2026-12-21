@@ -74,30 +74,66 @@ main:focus { outline: none; }
 @supports (height: 100dvh) {
   .cover .cover-art { --stage: var(--cover-height, 100dvh); }
 }
+/* The glass sits inside a full 44px touch target. Animate the glyphs, not
+   the box that the camera measures when moving between the two scenes. */
+button.icon-button:is(.sea-toggle, .watch-sea) {
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  isolation: isolate;
+  color: var(--ink);
+  background: transparent;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+button:is(.sea-toggle, .watch-sea)::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  z-index: -1;
+  background: linear-gradient(150deg, var(--gleam), transparent 35% 74%, var(--shine)), var(--glass);
+  box-shadow: var(--glass-edge);
+  -webkit-backdrop-filter: saturate(148%) blur(14px);
+  backdrop-filter: saturate(148%) blur(14px);
+}
 button.sea-toggle {
   position: absolute;
   top: calc(var(--sky-height) - 65px);
   right: max(22px, 2vw);
   z-index: 1;
-  isolation: isolate;
-  color: var(--ink);
-  background: transparent;
 }
-.sea-toggle::before {
-  content: "";
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  z-index: -1;
-  transition: transform .3s var(--settle);
+.sea-play, html[data-still] .sea-pause {
+  opacity: 0;
+  transform: scale(.58, .8);
 }
-.sea-toggle:hover::before { transform: scale(1.06); }
-button.sea-toggle .icon { --icon: url('../icons/pause.svg'); width: 16px; height: 16px; }
-html[data-still] .sea-toggle .icon { --icon: url('../icons/play.svg'); }
-html:is([data-cover="open"], [data-cover="watching"]) .sea-toggle {
+html[data-still] .sea-play {
+  opacity: 1;
+  transform: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:is(.sea-toggle, .watch-sea)::before { transition: transform .32s var(--settle); }
+  .sea-play, .sea-pause, .sea-sun, .sea-waves, .sea-back {
+    transform-origin: center;
+    transition: transform .36s var(--ease), opacity .16s;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    button:is(.sea-toggle, .watch-sea):hover::before { transform: scale(1.06); }
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  button:is(.sea-toggle, .watch-sea)::before {
+    background: var(--surface);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+html:is([data-cover="open"], [data-cover="watching"]) :is(.sea-toggle, .watch-sea),
+html[data-cover="entering"] .watch-sea {
+  --sea-inset: max(var(--gutter), (100% - var(--content)) / 2);
   position: fixed;
   top: calc(var(--bar) - 51px);
-  right: max(var(--gutter), (100% - var(--content)) / 2);
+  right: var(--sea-inset);
   z-index: 11;
 }
 .cover-inner {
@@ -167,7 +203,8 @@ html:is([data-cover="open"], [data-cover="watching"]) .sea-toggle {
 @media (max-height: 440px) and (min-aspect-ratio: 6/5) {
   .cover-inner { padding-block: 60px 16px; }
   .cover .brand { top: 5px; }
-  html:is([data-cover="open"], [data-cover="watching"]) .sea-toggle { top: 5px; }
+  html:is([data-cover="open"], [data-cover="watching"]) :is(.sea-toggle, .watch-sea),
+  html[data-cover="entering"] .watch-sea { top: 5px; }
   .cover-copy .cover-title { font-size: 1.875rem; }
   .cover-copy p { font-size: .8125rem; }
   .cover-cue { bottom: 12px; }

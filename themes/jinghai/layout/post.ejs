@@ -2,10 +2,10 @@
 <div class="read-progress" aria-hidden="true"></div>
 <article>
   <div class="post-tools">
-    <a class="return" href="<%= url_for('/') %>#posts"><span class="icon icon-left" aria-hidden="true"></span>返回</a>
+  <a class="return story-tool" href="<%= url_for('/') %>#posts" aria-label="返回" title="返回"><span class="icon icon-left" aria-hidden="true"></span></a>
     <% if (contents) { %>
       <details class="toc-panel">
-        <summary><span class="icon icon-list" aria-hidden="true"></span>目录</summary>
+      <summary class="story-tool" aria-label="目录" title="目录"><span class="icon icon-list" aria-hidden="true"></span></summary>
         <nav aria-label="文章目录"><%- contents %></nav>
       </details>
     <% } %>

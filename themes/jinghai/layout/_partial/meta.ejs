@@ -1,4 +1,13 @@
-<time class="post-date" datetime="<%= date_xml(post.date) %>"><%= date(post.date, 'YYYY 年 M 月 D 日') %></time>
+<% const count = (strip_html(post.content || '').match(/[a-zA-Z0-9]+|[\p{L}\p{N}]/gu) || []).length; %>
+<div class="post-date">
+  <time datetime="<%= date_xml(post.date) %>"><%= date(post.date, 'YYYY 年 M 月 D 日') %></time>
+  <% if (count) { %>
+    <span class="read-time" title="预计阅读时间">
+      <svg viewBox="0 0 20 20" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 5.6V10l2.7 1.6"/></svg>
+      约 <%= Math.ceil(count / 300) %> 分钟
+    </span>
+  <% } %>
+</div>
 <% if (post.categories.length || post.tags.length) { %>
   <div class="post-meta">
   <% for (const field of ['categories', 'tags']) { %>

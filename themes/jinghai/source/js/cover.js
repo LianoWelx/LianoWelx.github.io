@@ -10,6 +10,7 @@
     const sea = document.querySelector('.seascape');
     const openSea = document.querySelector('.open-sea');
     const watch = document.querySelector('.watch-sea');
+    const dock = document.getElementById('site-nav');
     const sky = window.jinghaiSky;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     let animation;
@@ -50,6 +51,7 @@
         return;
       }
       root.removeAttribute('data-cover');
+      document.dispatchEvent(new Event('jinghai:entered'));
     }
 
     // Use the same cover-fit geometry as the sea renderer. Match the actual
@@ -104,7 +106,7 @@
         } else if (el.matches('.cover-cue')) {
           queue(el, [initial, { transform: initial.transform + ' scale(.97)', opacity: 0 }], 0, .22);
         } else if (el.matches('.sea-toggle')) {
-          // Move the pause control only while invisible, leaving room for search.
+          // Move the pause control only while invisible, leaving room for the pen.
           queue(el, [initial, { transform: initial.transform, opacity: 0, offset: .24 },
             { transform: 'translateY(5px)', opacity: 0, offset: .78 }, { transform: 'none', opacity: 1 }]);
         } else if (portrait) {
@@ -117,6 +119,10 @@
           queue(el, [initial, { transform, opacity: 1, color: getComputedStyle(end).color }], lead * (el.matches('p') ? 1.5 : 1));
         }
       }
+      if (dock) queue(dock, [
+        { opacity: 0, translate: '0 24px', scale: '.92' },
+        { opacity: 1, translate: '0 0', scale: '1' }
+      ], reveal + .06, .93);
       for (const el of document.querySelectorAll('.site-header > :not(.brand), .section-bar, .post-item:first-of-type')) {
         if (getComputedStyle(el).visibility === 'hidden') continue;
         const nav = el.closest('.site-header');
@@ -151,9 +157,12 @@
       camera.push({ transform: 'translate(' + dx + 'px,' + dy + 'px) scale(' + ratio + ')' });
       const bottom = Math.max(0, innerHeight - edge);
       const radius = getComputedStyle(sea.closest('.horizon') || sea).borderBottomLeftRadius || '0px';
+      // Keep the end of the gradient at the bottom of the live photograph.
+      // A growing feather avoids exposing its lower edge in portrait.
       const crop = [
-        { clipPath: 'inset(0 0 0 0 round 0 0 0 0)' },
-        { clipPath: 'inset(0 0 ' + bottom + 'px 0 round 0 0 ' + radius + ' ' + radius + ')' }
+        { '--shore-blend': '0', maskPosition: '0px 0px', clipPath: 'inset(0 0 0 0 round 0 0 0 0)' },
+        { '--shore-blend': '1', maskPosition: '0px ' + (-bottom) + 'px',
+          clipPath: 'inset(0 0 ' + bottom + 'px 0 round 0 0 ' + radius + ' ' + radius + ')' }
       ];
       if (expand) {
         reverseFrames(camera);
@@ -211,6 +220,11 @@
       }
       move(document.querySelector('.site-header'), [
         { opacity: 1, transform: 'none' }, { opacity: 0, transform: 'translateY(-7px)', offset: .34 }, { opacity: 0 }
+      ]);
+      if (dock) move(dock, [
+        { opacity: 1, transform: 'none' },
+        { opacity: 0, transform: 'translateY(18px) scale(.94)', offset: .32 },
+        { opacity: 0, transform: 'translateY(18px) scale(.94)' }
       ]);
       move(main.querySelector('.hero > div'), [
         title, { opacity: 0, transform: 'translateY(-12px)', offset: .32 }, { opacity: 0 }

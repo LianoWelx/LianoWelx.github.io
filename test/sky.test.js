@@ -6,12 +6,13 @@ const { JSDOM } = require('jsdom');
 
 const script = readFileSync(join(__dirname, '../themes/jinghai/source/js/sky.js'), 'utf8');
 const starfall = readFileSync(join(__dirname, '../themes/jinghai/source/js/starfall.js'), 'utf8');
+const controls = readFileSync(join(__dirname, '../themes/jinghai/layout/_partial/sea-buttons.ejs'), 'utf8');
 const day = { ring: 'M0 0H100', horizon:639, reflection:932 };
 const night = { ring: 'M0 0H200', horizon:639, reflection:924 };
 
 function scene(t) {
   const { window: win } = new JSDOM('<a class="cover" aria-label="进入博客"><canvas></canvas></a>' +
-    '<div><canvas></canvas></div><button class="watch-sea" hidden><span></span></button>',
+    '<div><canvas></canvas></div>' + controls,
     { runScripts: 'outside-only' });
   t.after(() => win.close());
   const doc = win.document;
@@ -213,6 +214,29 @@ test('暂停会清除落星和水波，静止时点按不产生动画，恢复�
   assert.ok(doc.querySelector('.star-drop'));
 });
 
+test('海景图标按钮保留中文名称，切换时同步提示与状态，图形本身不抢焦点', t => {
+  const { win, doc, schedule } = scene(t);
+  const pause = doc.querySelector('.sea-toggle');
+  const watch = doc.querySelector('.watch-sea');
+  assert.equal(pause.nextElementSibling, watch);
+  for (const button of [pause, watch]) {
+    assert.ok(button.querySelector('svg[aria-hidden="true"][focusable="false"]'));
+    assert.equal(button.title, button.getAttribute('aria-label'));
+  }
+  assert.equal(pause.title, '暂停海景动效');
+  assert.equal(watch.title, '看海');
+  assert.equal(watch.getAttribute('aria-pressed'), 'false');
+  assert.ok(watch.querySelector('span').hidden);
+  watch.click();
+  assert.equal(watch.title, '返回封面');
+  assert.equal(watch.getAttribute('aria-pressed'), 'true');
+  win.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape' }));
+  assert.equal(doc.activeElement, watch);
+  assert.equal(watch.title, '看海');
+  assert.equal(watch.getAttribute('aria-pressed'), 'false');
+  assert.equal(schedule.mock.callCount(), 0);
+});
+
 test('从文章页头看海时返回键和 Esc 都交还列表，退出后封面的看海仍独立可用', t => {
   const { win, doc } = scene(t);
   const watch = doc.querySelector('.watch-sea');
@@ -220,6 +244,7 @@ test('从文章页头看海时返回键和 Esc 都交还列表，退出后封面
   for (const action of ['click', 'Escape']) {
     win.jinghaiSky.watchMode(true, back);
     assert.equal(watch.getAttribute('aria-label'), '返回文章列表');
+    assert.equal(watch.title, '返回文章列表');
     if (action === 'click') watch.click();
     else win.dispatchEvent(new win.KeyboardEvent('keydown', { key: action }));
     assert.equal(doc.documentElement.hasAttribute('data-watch'), false);
@@ -256,10 +281,15 @@ test('极光每帧保持全部光束和精确投影，合并画布变换，不�
     return this.className === 'polar-light' ? ctx : null;
   };
   draw(cover,night);
+  const sin = t.mock.method(win.Math,'sin');
+  const cos = t.mock.method(win.Math,'cos');
   for (const time of [0, 1/120, 1/60, 148.5]) {
     changes = rays.length = 0;
+    sin.mock.resetCalls();
+    cos.mock.resetCalls();
     win.jinghaiSky.tick(time);
     assert.equal(rays.length,225);
+    assert.ok(sin.mock.callCount() + cos.mock.callCount() <= 2*225+4, '每帧共享两组不随光束变化的相位');
     assert.ok(changes <= 226, '每帧变换及栈操作次数 ' + changes);
     for (const i of [0, 73, 110, 201, 224]) {
       const x = i*3.55;
@@ -300,7 +330,7 @@ test('围巾两边复用波形，完整保留双层轮廓并跟随 120 Hz 的每
     sin.mock.resetCalls();
     win.jinghaiSky.tick(i/120);
     assert.equal(points.length,82);
-    assert.ok(sin.mock.callCount() <= 1+2*21*3);
+    assert.ok(sin.mock.callCount() <= 1+2*21*2);
     for (const start of [0,41]) {
       for (let j=0; j<20; j++) {
         const top = points[start+j], bottom = points[start+40-j];

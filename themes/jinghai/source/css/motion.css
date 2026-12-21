@@ -4,12 +4,13 @@
   position: absolute;
   z-index: -1;
   inset: 0 0 auto;
-  height: var(--sky-height);
+  height: calc(var(--sky-height) + var(--tide-depth));
   pointer-events: none;
   overflow: hidden;
-  border-radius: 0 0 clamp(24px, 3vw, 48px) clamp(24px, 3vw, 48px);
+  -webkit-mask-image: var(--waterline);
+  mask-image: var(--waterline);
 }
-.horizon .seascape { border-radius: 0; }
+.horizon .seascape { height: 100%; border-radius: 0; }
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: scroll()) {
     :root:is([data-motion="silk"],:not([data-motion])):not([data-cover]) .seascape {
@@ -29,7 +30,6 @@
     }
   }
 }
-@media (max-width: 660px) { .horizon { border-radius: 0 0 25px 25px; } }
 
 @media (prefers-reduced-motion: no-preference) {
   :root {
@@ -107,9 +107,9 @@
 
   /* Native geometry follows both real rectangles. Re-crop the original
      photograph between them, keeping the browser captures at either end. */
-  :root[data-artwork] { --card-corners: 25px 0 0 25px; --reader-corners: 22px; }
+  :root[data-artwork] { --card-corners: 18px; --reader-corners: 22px; }
   @media (max-width: 660px) {
-    :root[data-artwork] { --card-corners: 21px 21px 0 0; --reader-corners: 16px; }
+    :root[data-artwork] { --card-corners: 15px; --reader-corners: 16px; }
   }
   :root[data-artwork]::view-transition-group(entry-art) { border-radius: 0; }
   :root[data-artwork]::view-transition-image-pair(entry-art) {

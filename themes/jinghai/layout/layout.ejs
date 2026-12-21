@@ -1,11 +1,5 @@
 <%
   const home = url_for('/') + '#posts';
-  const nav = [
-    ['首页', null, is_home()],
-    ['归档', config.archive_dir + '/', is_archive()],
-    ['分类', config.category_dir + '/', is_category() || page.type === 'categories'],
-    ['标签', config.tag_dir + '/', is_tag() || page.type === 'tags']
-  ];
   const heading = is_post() ? entry_info(page).title :
     is_archive() ? ['归档', page.year, page.month].filter(Boolean).join(' / ') :
     is_category() ? '分类 · ' + page.category :
@@ -19,8 +13,8 @@
   <meta name="color-scheme" content="light dark">
   <!-- Opt in before the browser reaches the body, including on a cold navigation. -->
   <style media="(prefers-reduced-motion: no-preference)">@view-transition { navigation: auto; }</style>
-  <meta name="theme-color" content="#eef6f9" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#081519" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef5f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#091b29" media="(prefers-color-scheme: dark)">
   <title><%= title %></title>
   <link rel="canonical" href="<%= full_url_for(page.path) %>">
   <%- open_graph({ title, description: is_post() ? entry_info(page).description : config.description }) %>
@@ -38,12 +32,17 @@
   <% } %>
   <link rel="stylesheet" href="<%= theme_asset('css/jinghai.css') %>">
   <link rel="stylesheet" href="<%= theme_asset('css/motion.css') %>">
+  <link rel="stylesheet" href="<%= theme_asset('css/dock.css') %>">
   <link rel="stylesheet" href="<%= theme_asset('css/search.css') %>">
+  <link rel="stylesheet" href="<%= theme_asset('css/tide.css') %>">
   <% if (is_post()) { %>
     <link rel="stylesheet" href="<%= theme_asset('css/photo.css') %>">
+    <link rel="stylesheet" href="<%= theme_asset('css/chapters.css') %>">
     <script defer src="<%= theme_asset('js/photo.js') %>"></script>
+    <script defer src="<%= theme_asset('js/chapters.js') %>"></script>
   <% } %>
   <script defer blocking="render" src="<%= theme_asset('js/jinghai.js') %>"></script>
+  <script defer src="<%= theme_asset('js/dock.js') %>"></script>
   <script defer src="<%= theme_asset('js/search.js') %>"></script>
 </head>
 <body id="top" class="<%= is_home_first_page() ? 'journal' : is_post() ? 'reading' : 'catalog' %>">
@@ -60,47 +59,30 @@
       </div>
     </a>
     <button type="button" class="open-sea" aria-label="全屏看海" hidden></button>
-    <button type="button" class="sea-toggle icon-button" aria-label="暂停海景动效" title="暂停海景动效" hidden>
-      <span class="icon" aria-hidden="true"></span>
-    </button>
-    <button class="watch-sea" type="button" aria-pressed="false" hidden>
-      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
-        <path d="M3 14q3-3 6 0t6 0 6 0M3 19q3-3 6 0t6 0 6 0M8 10a4 4 0 0 1 8 0"/>
-      </svg><span>看海</span>
-    </button>
+    <%- partial('_partial/sea-buttons') %>
+  <% } else if (!is_post()) { %>
+    <div class="coastline" aria-hidden="true"></div>
   <% } %>
   <a class="skip" href="#main">跳到内容</a>
   <header class="site-header">
     <a class="brand" href="<%= home %>" aria-label="<%= config.title %> 首页">
       <span class="brand-mark" aria-hidden="true"></span><%= theme.brand %>
     </a>
-    <button class="icon-button menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="导航菜单" type="button">
-      <span class="icon icon-menu" aria-hidden="true"></span>
-    </button>
-    <nav id="site-nav" aria-label="主导航" style="--count: <%= nav.length %>; --current: <%= nav.findIndex(item => item[2]) %>">
-      <span class="nav-light" aria-hidden="true"></span>
-      <% for (const [label, path, active] of nav) { %>
-        <a href="<%= path ? url_for('/' + path) : home %>" <%- active ? 'aria-current="page"' : '' %>><%= label %></a>
-      <% } %>
-    </nav>
-    <button class="icon-button search-button" data-search-open aria-controls="site-search" aria-haspopup="dialog"
-            aria-label="搜索文章" title="搜索文章 (Ctrl / ⌘ + K)" type="button">
-      <span class="icon icon-search" aria-hidden="true"></span>
-    </button>
+    <% if (theme.editor_url) { %>
+      <a href="<%= theme.editor_url %>" class="icon-button write-link" target="_blank" rel="noopener noreferrer" aria-label="写文章（新窗口）" title="写文章（新窗口）">
+        <span class="icon icon-pen" aria-hidden="true"></span>
+      </a>
+    <% } %>
   </header>
+  <%- partial('_partial/dock', { home }) %>
   <main id="main" tabindex="-1" class="<%= is_post() ? 'reader' : '' %>">
     <%- body %>
   </main>
   <footer class="site-footer">
     <span>© <%= date(new Date(), 'YYYY') %> &nbsp;<%= theme.brand %></span>
-    <% if (theme.editor_url) { %>
-      <a href="<%= theme.editor_url %>" class="write-link" target="_blank" rel="noopener noreferrer" aria-label="写文章（新窗口）">
-        <span class="icon icon-pen" aria-hidden="true"></span>写文章
-      </a>
-    <% } %>
   </footer>
   <a class="back-top icon-button" href="#top" aria-label="返回顶部" hidden><span class="icon icon-up" aria-hidden="true"></span></a>
   <%- partial('_partial/search') %>
-  <noscript><style>.menu-toggle, .search-button { display: none } #site-nav { visibility: visible; position: static; opacity: 1; transform: none }</style></noscript>
+  <noscript><style>#site-nav { --count: 4 } .search-button { display: none !important }</style></noscript>
 </body>
 </html>

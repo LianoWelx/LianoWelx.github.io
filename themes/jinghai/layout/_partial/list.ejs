@@ -1,8 +1,14 @@
 <% if (!page.posts.length) { %><p class="empty">还没有文章</p><% } %>
-<% page.posts.forEach((post, index) => {
+<% let lastYear;
+   page.posts.forEach((post, index) => {
   const info = entry_info(post);
   const summary = info.description || truncate(strip_html(post.excerpt || post.content || '').trim(), { length: 110 });
+  const year = date(post.date,'YYYY');
+  if (is_archive() && !page.year && lastYear !== year) {
+    lastYear = year;
 %>
+    <h2 class="ledger-year"><a href="<%= url_for(config.archive_dir + '/' + year + '/') %>"><%= year %></a></h2>
+  <% } %>
   <article class="post-item">
     <%- partial('_partial/meta', { post }) %>
     <a class="post-link" data-post-link href="<%= url_for(post.path) %>">

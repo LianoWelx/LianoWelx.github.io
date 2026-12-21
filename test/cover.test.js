@@ -142,6 +142,10 @@ test('页头海景展开到纯净看海，返回沿原镜头收拢，重复往�
     assert.equal(flight.frames.at(-1).transform, 'none');
     const clip = animations.find(item => item.element === cover);
     assert.ok(clip.frames[0].clipPath.includes((win.innerHeight - 430.5) + 'px'));
+    assert.equal(clip.frames[0].maskPosition, '0px ' + (430.5 - win.innerHeight) + 'px');
+    assert.equal(clip.frames.at(-1).maskPosition, '0px 0px');
+    assert.equal(clip.frames[0]['--shore-blend'], '1');
+    assert.equal(clip.frames.at(-1)['--shore-blend'], '0');
     for (const item of animations.splice(0)) item.finish();
     assert.equal(root.dataset.cover, 'open');
     assert.equal(root.hasAttribute('data-watch'), true);
@@ -295,9 +299,11 @@ test('默认丝滑与三种对比节奏的海平线几何一致，全程单幅�
     assert.ok(picture.frames.every(frame => frame.opacity === undefined || frame.opacity === 1));
     assert.equal(picture.frames.at(-1).transform, 'translate(500px,-120px) scale(0.5)');
     if (!mode || mode === 'silk') assert.ok(picture.frames.length > 2);
-    const search = animations.find(item => item.element.matches('.site-header .search-button'));
-    assert.ok(search.timing.delay > 0 && search.timing.delay + search.timing.duration < picture.timing.duration);
-    assert.equal(search.frames.at(-1).opacity, 1);
+    const dock = animations.find(item => item.element.id === 'site-nav');
+    assert.ok(dock.element.querySelector('.search-button'));
+    assert.ok(dock.timing.delay > 0 && dock.timing.delay + dock.timing.duration < picture.timing.duration);
+    assert.equal(dock.frames.at(-1).opacity, 1);
+    assert.equal(dock.frames.at(-1).scale, '1');
     durations.push(picture.timing.duration);
     for (const item of animations) item.finish();
   }
@@ -317,6 +323,9 @@ test('封面裁切跟随外层圆角，镜头运动不改变光环中心的轨�
   await enter();
   const clip = animations.find(item => item.element === cover);
   assert.equal(clip.frames.at(-1).clipPath, 'inset(0 0 381px 0 round 0 0 42px 42px)');
+  assert.equal(clip.frames.at(-1).maskPosition, '0px -381px');
+  assert.equal(clip.frames[0]['--shore-blend'], '0');
+  assert.equal(clip.frames.at(-1)['--shore-blend'], '1');
   const camera = animations.find(item => item.element === art);
   assert.equal(camera.timing.easing, clip.timing.easing);
   assert.equal(camera.timing.duration, clip.timing.duration);

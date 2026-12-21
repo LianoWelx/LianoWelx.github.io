@@ -11,7 +11,7 @@ const script = name => readFileSync(join(__dirname, '../themes/jinghai/source/js
 
 function page(t, path) {
   const { window: win } = new JSDOM(
-    '<a class="cover" href="#posts"></a><button class="menu-toggle"></button><nav id="site-nav"></nav>' +
+    '<a class="cover" href="#posts"></a><nav id="site-nav"></nav>' +
     '<main tabindex="-1"></main><a class="back-top"></a>',
     { url: 'https://example.test' + path, runScripts: 'outside-only', pretendToBeVisual: true }
   );
@@ -45,6 +45,29 @@ test('指针离开导航时回到键盘焦点，焦点移出后恢复当前页',
   check('1');
   win.document.querySelector('main').focus();
   check('');
+});
+
+test('阅读滚动每帧只采集一次位置，触底和回弹保持进度与导航正确', t => {
+  const {win} = page(t, '/journal/');
+  const doc = win.document;
+  const progress=doc.createElement('div');
+  progress.className = 'read-progress';
+  doc.body.append(progress);
+  const nav = doc.querySelector('nav');
+  Object.defineProperty(doc.documentElement,'scrollHeight',{value:win.innerHeight + 1000});
+  let y=0, reads=0, frame;
+  Object.defineProperty(win,'scrollY',{get(){ reads++; return y; }});
+  win.requestAnimationFrame = cb => {frame=cb;return 1;};
+  win.eval(script('jinghai'));
+  for(const [offset,fraction,tucked] of [[520,.52,true],[1200,1,false],[-20,0,false]]) {
+    y=offset;
+    reads=0;
+    win.dispatchEvent(new win.Event('scroll'));
+    frame();
+    assert.equal(reads,1);
+    assert.equal(nav.hasAttribute('data-tucked'),tucked);
+    assert.equal(progress.style.transform,'scaleX('+fraction+')');
+  }
 });
 
 test('卡片跟光每帧只取最后一次鼠标位置，触摸或减少动效时停用', t => {

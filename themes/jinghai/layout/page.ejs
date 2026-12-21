@@ -3,9 +3,16 @@
 %>
   <div class="section-bar"><h1><%= page.title %></h1></div>
   <% if (!terms.length) { %><p class="empty">还没有<%= page.title %></p><% } %>
-  <% terms.forEach(term => { %>
+  <% terms.forEach(term => {
+    const latest = term.posts.sort('date', -1).first();
+    const art = theme.entries?.[latest?.slug]?.artwork;
+  %>
     <a class="term" href="<%= url_for(term.path) %>">
-      <span><%= term.name %></span>
+      <span class="term-mark" aria-hidden="true"><span class="icon icon-<%= page.type %>"></span></span>
+      <span class="term-info"><strong><%= term.name %></strong>
+        <% if (latest) { %><span class="term-latest"><%= entry_info(latest).title %></span><% } %>
+      </span>
+      <% if (art) { %><img src="<%= theme_asset(art) %>" alt="" loading="lazy" decoding="async"><% } %>
       <small><%= term.length %> 篇</small>
       <span class="icon icon-right" aria-hidden="true"></span>
     </a>

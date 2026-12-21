@@ -1,2 +1,3 @@
-<h1 <%- cover ? 'class="cover-title"' : 'id="site-title"' %>><%= config.title %></h1>
+<% const words = config.title.split(' of '); %>
+<h1 <%- cover ? 'class="cover-title"' : 'id="site-title"' %>><% if (words.length === 2) { %><%= words[0] %> <em>of</em> <%= words[1] %><% } else { %><%= config.title %><% } %></h1>
 <% if (config.subtitle) { %><p><%= config.subtitle %></p><% } %>

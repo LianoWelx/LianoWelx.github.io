@@ -223,12 +223,10 @@
     const vertices = new Float32Array((columns + 1) * (rows + 1) * 3);
     const indices = new Uint16Array(columns * rows * 6);
     const offsets = new Uint32Array(columns + 1);
-    const shoreline = new Float32Array(rows + 1);
     let v = 0, i = 0;
     for (let row = 0; row <= rows; row++) {
       const y = horizon + (height + 18 - horizon) * row / rows;
       const bank = coast(y);
-      shoreline[row] = bank;
       for (let col = 0; col <= columns; col++) {
         const x = width * col / columns;
         vertices[v++] = x;
@@ -239,10 +237,11 @@
     // Keep each column contiguous. A portrait view can skip the vertices
     // of invisible waves without rebuilding this grid during the transition.
     for (let col = 1; col <= columns; col++) {
-      const x = width * col / columns;
       for (let row = 1; row <= rows; row++) {
-        if (x > shoreline[row] + 115) continue;
         const d = row * (columns + 1) + col, a = d - columns - 2;
+        // Shore weights never increase to the right. Two zero left corners
+        // mean both triangles are invisible, even during an impact.
+        if (vertices[3*a+2] === 0 && vertices[3*(d-1)+2] === 0) continue;
         indices[i++] = a; indices[i++] = a + 1; indices[i++] = d;
         indices[i++] = d; indices[i++] = d - 1; indices[i++] = a;
       }

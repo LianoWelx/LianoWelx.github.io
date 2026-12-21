@@ -45,13 +45,13 @@ function scene(t, phone = false) {
   win.jinghaiSky = { draw: (_, view) => views.push(view), tick: s => { ticks.push(s); } };
   win.Image = class { constructor() { images.push(this); } };
   // Capture the commands sent to GL. The real shaders run in browser checks.
-  const textures = [];
+  const textures = [], buffers = [];
   const uniforms = {};
   const gl = {
     createProgram() {}, createShader() {}, shaderSource() {}, compileShader() {}, attachShader() {},
     deleteShader() {}, linkProgram() {}, getProgramParameter: () => true, useProgram() {},
     createBuffer() {}, bindBuffer() {}, enableVertexAttribArray() {}, vertexAttribPointer() {},
-    createTexture() {}, bindTexture() {}, texParameteri() {}, bufferData() {}, viewport() {},
+    createTexture() {}, bindTexture() {}, texParameteri() {}, bufferData(_, data) { buffers.push(data); }, viewport() {},
     getUniformLocation: (_, name) => name,
     uniform1f: (name, value) => { uniforms[name] = value; },
     uniform1i: (name, value) => { uniforms[name] = value; },
@@ -69,8 +69,24 @@ function scene(t, phone = false) {
     frames.delete(id);
     draw(now);
   };
-  return { win, doc, dark, images, textures, views, ticks, draws, frame, cover, header };
+  return { win, doc, dark, images, textures, views, ticks, draws, frame, cover, header, buffers };
 }
+
+test('手机水面网格只剔除四角全透明的崖壁，保留完整岸线和所有可见浪面', t => {
+  const { buffers: [vertices, indices] } = scene(t, true);
+  const stride = 113;
+  assert.equal(vertices.length, stride * 73 * 3);
+  const expected = [];
+  for (let col = 0; col < stride - 1; col++) {
+    for (let row = 0; row < 72; row++) {
+      const a = stride * row + col, b = a + 1, c = a + stride, d = c + 1;
+      if ([a, b, c, d].some(i => vertices[i*3+2] > 0)) expected.push(a,b,d,d,c,a);
+    }
+  }
+  assert.ok(expected.length > 0);
+  assert.equal(indices.length, expected.length);
+  assert.deepEqual(Array.from(indices), expected);
+});
 
 test('高密度手机只画封面与落位页头能看到的水面，清晰度与浪相保持不变', async t => {
   const { doc, cover, header, images, draws, frame } = scene(t,true);

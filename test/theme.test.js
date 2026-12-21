@@ -151,7 +151,7 @@ test('竖屏远星与底图一次合成，不为半屏星点持续创建动画�
   assert.equal((stars.match(/<circle /g) || []).length,56);
 });
 
-test('菜单可开关，复制代码时不带行号且保留换行', async t => {
+test('图标导航随时可用，复制代码时不带行号且保留换行', async t => {
   const doc = page(firstPost(page('/')).pathname, { runScripts: 'outside-only', pretendToBeVisual: true });
   const win = doc.defaultView;
   t.after(() => win.close());
@@ -165,12 +165,10 @@ test('菜单可开关，复制代码时不带行号且保留换行', async t => 
   doc.querySelector('article .post-body').append(sample);
   win.eval(readFileSync(file('/js/jinghai.js'), 'utf8'));
   await new Promise(resolve => win.addEventListener('load', resolve, { once: true }));
-  const toggle = doc.querySelector('button[aria-controls="site-nav"]');
-  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
-  toggle.click();
-  assert.equal(toggle.getAttribute('aria-expanded'), 'true');
-  toggle.click();
-  assert.equal(toggle.getAttribute('aria-expanded'), 'false');
+  const nav = doc.getElementById('site-nav');
+  assert.ok(!nav.hidden && !nav.closest('[inert]'));
+  assert.equal(nav.querySelectorAll('a[href]').length, 4);
+  assert.equal(nav.querySelector('[data-search-open]').disabled, false);
   const buttons = sample.querySelectorAll('button.copy-code');
   assert.equal(buttons.length, 2);
   for (const button of buttons) button.click();
@@ -221,6 +219,6 @@ test('只在刚从列表进入对应文章时衔接标题，减少动态效果�
     }
     if (mode !== 'private') assert.equal(reader.sessionStorage.length, 0);
     assert.ok(doc.querySelector('.post-body').textContent.trim());
-    assert.equal(doc.querySelector('.menu-toggle').disabled, false);
+    assert.equal(doc.querySelector('#site-nav [data-search-open]').disabled, false);
   }
 });

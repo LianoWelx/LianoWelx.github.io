@@ -102,6 +102,21 @@ test('弹出从搜索图标开始，收回中按快捷键原路展开，结束�
   assert.equal(dialog.style.getPropertyValue('--search-height'), '');
 });
 
+test('从底部导航进入搜索时位移不随底板缩放，收起时返回原图标', t => {
+  const { open, win, effects, select, doc } = animatedPage(t);
+  open.getBoundingClientRect = () => new win.DOMRect(286, 768, 58, 60);
+  open.click();
+  assert.equal(effects[0].frames[0].translate, '-34px 756px');
+  assert.equal(effects[0].frames.at(-1).translate, 'none');
+  assert.ok(effects[1].frames.every(frame => !frame.translate && !frame.scale));
+  effects[0].onfinish();
+  select('[data-search-close]').click();
+  assert.equal(effects[2].options.direction, 'reverse');
+  assert.equal(effects[2].frames[0].translate, '-34px 756px');
+  effects[2].onfinish();
+  assert.equal(doc.activeElement, open);
+});
+
 test('系统取消和减少动态效果不会留下遮罩，也不会在收回期间打开旧结果', async t => {
   const { open, dialog, win, key, select, effects, media, query } = animatedPage(t);
   open.click();
