@@ -6,8 +6,8 @@
   <meta name="color-scheme" content="light dark">
   <!-- Opt in before the browser reaches the body, including on a cold navigation. -->
   <style media="(prefers-reduced-motion: no-preference)">@view-transition { navigation: auto; }</style>
-  <meta name="theme-color" content="#eef6f9" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#081519" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#eef5f6" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#091b29" media="(prefers-color-scheme: dark)">
   <title>分类 · Life of Liano</title>
   <link rel="canonical" href="https://lianowelx.github.io/categories/index.html">
   <meta name="description" content="Life of Liano 是 LianoWelx 的个人博客，记录生活、学习和一些正在发生的小事。">
@@ -18,53 +18,106 @@
 <meta property="og:description" content="Life of Liano 是 LianoWelx 的个人博客，记录生活、学习和一些正在发生的小事。">
 <meta property="og:locale" content="zh_CN">
 <meta property="article:published_time" content="2026-07-07T00:00:00.000Z">
-<meta property="article:modified_time" content="2026-12-21T16:17:25.925Z">
+<meta property="article:modified_time" content="2026-12-21T16:56:37.934Z">
 <meta property="article:author" content="LianoWelx">
 <meta name="twitter:card" content="summary">
   <link rel="icon" href="/images/favicon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="/images/favicon-180x180.png">
   
-  <link rel="stylesheet" href="/css/jinghai.css?v=1d14af953c78">
-  <link rel="stylesheet" href="/css/motion.css?v=188059cdb211">
+  <link rel="stylesheet" href="/css/jinghai.css?v=c58287c7327d">
+  <link rel="stylesheet" href="/css/motion.css?v=d55e5e74a6f2">
+  <link rel="stylesheet" href="/css/dock.css?v=66169d9367b9">
   <link rel="stylesheet" href="/css/search.css?v=cb61fa29ad7c">
+  <link rel="stylesheet" href="/css/tide.css?v=c1093962ab80">
   
-  <script defer blocking="render" src="/js/jinghai.js?v=a1bfff2639cd"></script>
-  <script defer src="/js/search.js?v=36cbb46a5ff0"></script>
+  <script defer blocking="render" src="/js/jinghai.js?v=c64fb30f69ff"></script>
+  <script defer src="/js/dock.js?v=4efba3c010c6"></script>
+  <script defer src="/js/search.js?v=603e0e0e8e77"></script>
 <meta name="generator" content="Hexo 8.1.1"></head>
 <body id="top" class="catalog">
+  
+    <div class="coastline" aria-hidden="true"></div>
   
   <a class="skip" href="#main">跳到内容</a>
   <header class="site-header">
     <a class="brand" href="/#posts" aria-label="Life of Liano 首页">
       <span class="brand-mark" aria-hidden="true"></span>Liano
     </a>
-    <button class="icon-button menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="导航菜单" type="button">
-      <span class="icon icon-menu" aria-hidden="true"></span>
-    </button>
-    <nav id="site-nav" aria-label="主导航" style="--count: 4; --current: 2">
-      <span class="nav-light" aria-hidden="true"></span>
-      
-        <a href="/#posts" >首页</a>
-      
-        <a href="/archives/" >归档</a>
-      
-        <a href="/categories/" aria-current="page">分类</a>
-      
-        <a href="/tags/" >标签</a>
-      
-    </nav>
-    <button class="icon-button search-button" data-search-open aria-controls="site-search" aria-haspopup="dialog"
-            aria-label="搜索文章" title="搜索文章 (Ctrl / ⌘ + K)" type="button">
-      <span class="icon icon-search" aria-hidden="true"></span>
-    </button>
+    
+      <a href="https://life-of-liano-admin.vercel.app" class="icon-button write-link" target="_blank" rel="noopener noreferrer" aria-label="写文章（新窗口）" title="写文章（新窗口）">
+        <span class="icon icon-pen" aria-hidden="true"></span>
+      </a>
+    
   </header>
+  
+<nav id="site-nav" aria-label="主导航">
+  <span class="dock-glass" aria-hidden="true"></span>
+  <span class="nav-light" aria-hidden="true"></span>
+  <canvas class="dock-splash" width="0" height="0" aria-hidden="true" hidden></canvas>
+  
+    <a href="/#posts" class="dock-item" data-icon="home" aria-label="首页" >
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.85" aria-hidden="true" focusable="false">
+        
+          <path d="m1.8 11.6 8.4-7.7a2.7 2.7 0 0 1 3.6 0l8.4 7.7"/>
+          <path class="house" d="M3.8 10v8.2A2.7 2.7 0 0 0 6.5 21h3v-4a2.5 2.5 0 0 1 5 0v4h3a2.7 2.7 0 0 0 2.7-2.8V10L13.8 4a2.7 2.7 0 0 0-3.6 0Z"/>
+        
+      </svg>
+      <span class="dock-label" aria-hidden="true">首页</span>
+    </a>
+  
+    <a href="/archives/" class="dock-item" data-icon="archive" aria-label="归档" >
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.85" aria-hidden="true" focusable="false">
+        
+          <path d="M4.1 9v8.7A3.3 3.3 0 0 0 7.4 21h9.2a3.3 3.3 0 0 0 3.3-3.3V9M9.5 13h5"/>
+          <path class="solid" d="M3.3 9.8h17.4v8.4a3.6 3.6 0 0 1-3.6 3.6H6.9a3.6 3.6 0 0 1-3.6-3.6Z M9.4 12a1 1 0 0 0 0 2h5.2a1 1 0 0 0 0-2Z"/>
+          <rect class="lid" x="2.2" y="3.1" width="19.6" height="5" rx="1.95"/>
+        
+      </svg>
+      <span class="dock-label" aria-hidden="true">归档</span>
+    </a>
+  
+    <a href="/categories/" class="dock-item" data-icon="grid" aria-label="分类" aria-current="page">
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.85" aria-hidden="true" focusable="false">
+        
+          <rect x="3" y="3" width="7" height="7" rx="2.05"/>
+          <rect class="tile" x="14" y="3" width="7" height="7" rx="2.05"/>
+          <rect x="3" y="14" width="7" height="7" rx="2.05"/>
+          <rect x="14" y="14" width="7" height="7" rx="2.05"/>
+        
+      </svg>
+      <span class="dock-label" aria-hidden="true">分类</span>
+    </a>
+  
+    <a href="/tags/" class="dock-item" data-icon="tag" aria-label="标签" >
+      <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-linecap="round" stroke-width="1.85" aria-hidden="true" focusable="false">
+        
+          <path class="tag-body" d="M3 5.5A2.5 2.5 0 0 1 5.5 3h6.2c.9 0 1.6.3 2.2.9l7 7a2.8 2.8 0 0 1 0 4l-6 6a2.8 2.8 0 0 1-4 0l-7-7a3 3 0 0 1-.9-2.2Z M6.75 8.4a1.65 1.65 0 1 0 3.3 0 1.65 1.65 0 1 0-3.3 0"/>
+        
+      </svg>
+      <span class="dock-label" aria-hidden="true">标签</span>
+    </a>
+  
+  <button class="dock-item search-button" data-icon="search" data-search-open aria-controls="site-search" aria-haspopup="dialog" aria-label="搜索文章" aria-keyshortcuts="Control+k Meta+k" type="button">
+    <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true" focusable="false">
+      <circle cx="10.25" cy="10.25" r="7.65"/>
+      <path d="M16 16l5.2 5.2"/>
+      <path class="lens" d="M6.7 10.3a3.6 3.6 0 0 1 3.6-3.6"/>
+    </svg>
+    <span class="dock-label" aria-hidden="true">搜索</span>
+  </button>
+</nav>
+
   <main id="main" tabindex="-1" class="">
     
   <div class="section-bar"><h1>分类</h1></div>
   
   
     <a class="term" href="/categories/%E5%A4%A7%E5%AD%A6%E4%BA%BA%E7%94%9F/">
-      <span>大学人生</span>
+      <span class="term-mark" aria-hidden="true"><span class="icon icon-categories"></span></span>
+      <span class="term-info"><strong>大学人生</strong>
+        <span class="term-latest">第一次写日记</span>
+      </span>
+      <img src="/images/first-diary.webp?v=86144eaaa8e5" alt="" loading="lazy" decoding="async">
       <small>1 篇</small>
       <span class="icon icon-right" aria-hidden="true"></span>
     </a>
@@ -74,11 +127,6 @@
   </main>
   <footer class="site-footer">
     <span>© 2026 &nbsp;Liano</span>
-    
-      <a href="https://life-of-liano-admin.vercel.app" class="write-link" target="_blank" rel="noopener noreferrer" aria-label="写文章（新窗口）">
-        <span class="icon icon-pen" aria-hidden="true"></span>写文章
-      </a>
-    
   </footer>
   <a class="back-top icon-button" href="#top" aria-label="返回顶部" hidden><span class="icon icon-up" aria-hidden="true"></span></a>
   <dialog id="site-search" aria-label="搜索文章" data-index="/search.json">
@@ -108,6 +156,6 @@
   </div>
 </dialog>
 
-  <noscript><style>.menu-toggle, .search-button { display: none } #site-nav { visibility: visible; position: static; opacity: 1; transform: none }</style></noscript>
+  <noscript><style>#site-nav { --count: 4 } .search-button { display: none !important }</style></noscript>
 </body>
 </html>

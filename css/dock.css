@@ -1,0 +1,223 @@
+/* Keep a clear band after the footer and scroll focused content above the glass. */
+:root {
+  --dock-offset: max(25px, env(safe-area-inset-bottom));
+  --dock-height: 64px;
+  --dock-room: calc(var(--dock-height) + var(--dock-offset) + 18px);
+}
+html { scroll-padding-bottom: var(--dock-room); }
+body { padding-bottom: var(--dock-room); }
+.site-footer { padding-bottom: 7px; }
+/* A soft lower edge keeps half-visible lines from peeking out under the
+   controls. It retreats with the controls during continuous reading. */
+@media screen {
+  html:not([data-cover="open"]) body::after {
+    content: "";
+    position: fixed;
+    inset: auto 0 0;
+    height: var(--dock-room);
+    z-index: 2;
+    pointer-events: none;
+    background: linear-gradient(transparent, var(--dock-paper, var(--bg)) 82%);
+    transition: opacity .28s;
+  }
+  .reading { --dock-paper: var(--paper); }
+}
+#site-nav {
+  --count: 5;
+  --frost: light-dark(#f9feffc7, #122f41c9);
+  --hair: var(--rule);
+  --edge: var(--rim);
+  --fog: light-dark(#203f5528, #020c1c80);
+  --quiet: light-dark(#324e62, #d0e7f1);
+  --padding: 11px;
+  position: fixed;
+  z-index: 5;
+  bottom: var(--dock-offset);
+  inset-inline: 0;
+  margin-inline: auto;
+  width: min(338px, 100% - 34px);
+  height: var(--dock-height);
+  border-radius: 999px;
+  padding-inline: var(--padding);
+  display: grid;
+  grid-template-columns: repeat(var(--count), minmax(0, 1fr));
+  align-items: center;
+  isolation: isolate;
+  color: var(--quiet);
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-backdrop-filter: blur(19px) saturate(170%);
+  backdrop-filter: blur(19px) saturate(170%);
+}
+.dock-glass {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(125deg, var(--gleam), transparent 22% 74%, var(--shine) 125%),var(--frost);
+  box-shadow: inset 0 1px 1px var(--edge), inset 0 -1px 1px var(--shine),
+    0 0 0 .7px var(--hair), 0 3px 6px var(--shade), 0 12px 36px -5px var(--fog);
+  pointer-events: none;
+}
+.nav-light {
+  position: absolute;
+  left: var(--padding);
+  width: calc((100% - 2 * var(--padding)) / var(--count));
+  height: calc(100% - 12px);
+  transform: translateX(calc(var(--over, 0) * 100%));
+  opacity: 0;
+  transition: opacity .18s, transform .36s var(--ease);
+  pointer-events: none;
+}
+.nav-light::before {
+  content: "";
+  position: absolute;
+  inset: 0 3px;
+  border-radius: 36px;
+  background: light-dark(#1526460a,#fff1);
+}
+#site-nav[data-preview] .nav-light { opacity: 1; }
+#site-nav .dock-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 100%;
+  min-width: 0;
+  border-radius: inherit;
+  color: inherit;
+  outline-offset: -4px;
+}
+.dock-item[data-icon="home"] { --tone: var(--lumen); }
+.dock-item[data-icon="archive"] { --tone: light-dark(#1c649d,#98d6ff); }
+.dock-item[data-icon="grid"] { --tone: light-dark(#4866a5,#adc5ff); }
+.dock-item[data-icon="tag"] { --tone: light-dark(#9b5d18,#f7d39e); }
+.dock-item[data-icon="search"] { --tone: light-dark(#067969,#8be5d2); }
+.dock-item svg {
+  position: relative;
+  width: 25px;
+  height: 25px;
+  overflow: visible;
+  fill-rule: evenodd;
+  pointer-events: none;
+  transition: transform .38s var(--settle), color .18s;
+}
+.dock-item :is(.solid,.lens) { opacity: 0; }
+.dock-item .solid { fill: currentColor; stroke: none; }
+.dock-item :is(.lid,.tile,.lens) {
+  transform-origin: center;
+  transform-box: fill-box;
+  transition: transform .38s var(--settle), opacity .24s;
+}
+/* The small stationary half-tone is CSS. Only the travelling wave needs a canvas. */
+.dock-item::before, .dock-item::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  pointer-events: none;
+  width: min(70px, 120%);
+  height: 100%;
+  transform: translate(-50%,-50%) scale(.75);
+  opacity: 0;
+  color: var(--tone);
+  transition: opacity .28s, transform .48s var(--ease);
+}
+.dock-item::before {
+  background: radial-gradient(circle, currentColor 0%, transparent 68%);
+}
+.dock-item::after {
+  background: radial-gradient(circle, currentColor 1.05px, transparent 1.32px) center / 4.5px 4.5px;
+  -webkit-mask-image: radial-gradient(circle,transparent 11px,#000 17px, #0008 22px,transparent 32px);
+  mask-image: radial-gradient(circle,transparent 11px,#000 17px, #0008 22px,transparent 32px);
+}
+.dock-item:is([aria-current],[data-lit]):not([data-off])::before {
+  opacity: .24;
+  transform: translate(-50%,-50%) scale(1.18);
+}
+.dock-item:is([aria-current],[data-lit]):not([data-off])::after {
+  opacity: .84;
+  transform: translate(-50%,-50%);
+}
+.dock-item:is([aria-current],[data-lit]):not([data-off]) svg { color: var(--tone); }
+.dock-item:is([aria-current],[data-lit]):not([data-off]) :is(.solid,.lens) { opacity: 1; }
+.dock-item:is([aria-current],[data-lit]):not([data-off]) :is(.house,rect) { fill: currentColor; }
+.dock-item:is([aria-current],[data-lit]):not([data-off])[data-icon="archive"] path:not(.solid) { opacity: 0; }
+.dock-item:is([aria-current],[data-lit]):not([data-off]) .tag-body { fill: currentColor; stroke-width: .95; }
+.dock-item:is([aria-current],[data-lit]):not([data-off]) .lid { stroke-width: 1.2; }
+.dock-item:is([aria-current],[data-lit]):not([data-off]) .house { stroke-width: 1.4; }
+.dock-splash {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 164px;
+  pointer-events: none;
+}
+.dock-label {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 0 0 .65px var(--hair), 0 5px 15px var(--fog);
+  font: 540 .8125rem/1.4 var(--display);
+  white-space: nowrap;
+  border-radius: 12px;
+  padding: 5px 11px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(5px);
+  transition: opacity .13s, transform .19s var(--ease);
+}
+#site-nav:not([data-flying]) .dock-item:focus-visible .dock-label {
+  opacity: 1;
+  transform: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  #site-nav:not([data-flying]) .dock-item:hover .dock-label {
+    opacity: 1;
+    transform: none;
+    transition-delay: .32s;
+  }
+  .dock-item:hover svg { color: var(--tone); }
+  .dock-item:hover .lens { opacity: 1; }
+  @media (prefers-reduced-motion: no-preference) {
+    .dock-item:hover svg { transform: translateY(-2px) scale(1.075); }
+    .dock-item:hover .tile { transform: rotate(15deg); }
+    .dock-item:hover .lid { transform: translateY(-1.4px) rotate(-6deg); }
+    .dock-item[data-icon="tag"]:hover svg { transform: translateY(-2px) rotate(-10deg); }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #site-nav .dock-item:active svg { transform: scale(.84); transition-duration: 90ms; }
+  #site-nav { view-transition-name: jinghai-dock; }
+  ::view-transition-group(jinghai-dock) { z-index: 6; animation-duration: .28s; }
+  ::view-transition-old(jinghai-dock) { animation: none; opacity: 0; }
+  ::view-transition-new(jinghai-dock) { animation: none; mix-blend-mode: normal; }
+  .reading #site-nav { transition: transform .38s var(--ease), opacity .23s; }
+  html:not([data-cover]) .reading:has(#site-nav[data-tucked]:not(:focus-within))::after { opacity: 0; }
+  .reading #site-nav[data-tucked]:not(:focus-within) {
+    transform: translateY(var(--dock-room));
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+.back-top { z-index: 3; }
+html:is([data-cover="entering"],[data-cover="watching"]) #site-nav { z-index: 11; pointer-events: none; }
+@media (max-width: 660px) {
+  :root { --dock-offset: max(16px, env(safe-area-inset-bottom)); --dock-height: 60px; }
+  #site-nav { width: min(315px, 100% - 32px); --padding: 9px; }
+  .dock-item svg { width: 24px; height: 24px; }
+  .back-top { right: 14px; bottom: var(--dock-room); }
+}
+@media (max-height: 460px) {
+  :root { --dock-height: 50px; --dock-offset: max(8px, env(safe-area-inset-bottom)); }
+  #site-nav { width: min(284px, 100% - 20px); }
+  .dock-item svg { width: 22px; height: 22px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  #site-nav { background: var(--surface); backdrop-filter: none; -webkit-backdrop-filter: none; }
+}
+@media (forced-colors: active) {
+  .dock-glass, .dock-item[aria-current] { border: 2px solid CanvasText; }
+  .dock-item::before, .dock-item::after, .dock-splash { display: none; }
+}
+@media print { #site-nav { display: none; } body { padding-bottom: 0; } }

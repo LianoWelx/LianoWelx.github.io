@@ -1,0 +1,136 @@
+/* Keep the content links native. The curve is a short moving piece between
+   two clipped line segments, so nested labels can wrap to any height. */
+.toc-panel[data-chapters] summary {
+  margin: 0;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  justify-content: center;
+  color: var(--ink);
+}
+.toc-panel[data-chapters] summary .icon { width: 20px; height: 20px; }
+.toc-panel[data-chapters] nav {
+  top: calc(100% + 10px);
+  width: min(18rem, 100vw - 2 * var(--gutter));
+  padding: 9px 11px 9px 34px;
+  border-radius: 21px;
+  border: 0;
+  color: var(--soft);
+  background: var(--nav-glass);
+  box-shadow: var(--glass-edge), 0 14px 36px -10px var(--shade);
+  -webkit-backdrop-filter: saturate(140%) blur(24px);
+  backdrop-filter: saturate(140%) blur(24px);
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.toc-panel[data-chapters]:has(+ .write-link) nav { right: -52px; }
+.toc-panel[data-chapters] nav a {
+  padding: 11px 8px;
+  min-height: 44px;
+  border-radius: 12px;
+  outline-offset: -1px;
+}
+.toc-panel[data-chapters] .toc-number { color: inherit; opacity: .75; font-variant-numeric: tabular-nums; }
+.toc-panel[data-chapters] a[aria-current] {
+  color: var(--ac);
+  font-weight: 600;
+  background: color-mix(in srgb,var(--ac) 8%,transparent);
+}
+.toc-panel[data-chapters] a:is(:hover,:focus-visible) { color: var(--ac); }
+.chapter-rail {
+  --chapter-y: 18px;
+  position: absolute;
+  top: 0;
+  left: 8px;
+  width: 22px;
+  height: var(--rail-height);
+  color: var(--ac);
+  overflow: hidden;
+  pointer-events: none;
+}
+summary .chapter-rail { display: none; }
+.chapter-bend {
+  position: absolute;
+  top: -18px;
+  left: 0;
+  transform: translateY(var(--chapter-y));
+}
+.chapter-bend svg { display: block; }
+.chapter-bend::before, .chapter-bend::after {
+  content: "";
+  position: absolute;
+  left: 4.5px;
+  width: 1px;
+  height: var(--rail-height);
+  background: color-mix(in srgb,var(--soft) 36%,transparent);
+}
+.chapter-bend::before { bottom: 100%; }
+.chapter-bend::after { top: 100%; }
+@media (min-width: 1200px) and (min-height: 600px) {
+  /* The article's widest photograph is 860px. Stay outside its right edge. */
+  .reading .toc-panel[data-chapters] {
+    position: fixed;
+    left: calc(50% + 452px);
+    top: 32vh;
+    z-index: 1;
+  }
+  .reading .toc-panel[data-chapters] nav {
+    left: 0;
+    right: auto;
+    width: min(15rem, 50vw - 480px);
+    max-height: min(46vh, 68vh - var(--dock-room, 100px) - 62px);
+    padding-right: 7px;
+    padding-left: 29px;
+  }
+  .toc-panel[data-chapters]:not([open]) summary {
+    height: auto;
+    border-radius: 17px;
+    padding-block: 5px;
+  }
+  .toc-panel[data-chapters]:not([open]) summary .icon { display: none; }
+  .toc-panel[data-chapters]:not([open]) summary .chapter-rail {
+    display: block;
+    position: relative;
+    left: auto;
+    width: 40px;
+  }
+  .chapter-rail i {
+    position: absolute;
+    left: 17px;
+    width: 12px;
+    height: 2px;
+    border-radius: 2px;
+    background: var(--soft);
+    opacity: .45;
+    transform-origin: left;
+    transform: translateY(-50%);
+  }
+  .chapter-rail i[data-active] {
+    background: currentColor;
+    opacity: 1;
+    transform: translate(3px,-50%) scaleX(1.5);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chapter-bend { transition: transform .34s var(--ease); }
+  .chapter-rail i { transition: transform .32s var(--settle), opacity .2s, background-color .2s; }
+  .toc-panel[data-chapters] nav a { transition: background-color .22s, color .2s; }
+  .toc-panel[data-chapters][open] nav {
+    transform-origin: 86% top;
+    animation: unfold-chapters .25s var(--ease);
+  }
+  @keyframes unfold-chapters {
+    from { opacity: 0; transform: translateY(-5px) scale(.97); }
+  }
+}
+@media (min-width: 1200px) and (max-width: 1250px) and (min-height: 600px) {
+  .toc-panel[data-chapters] .toc-number { display: none; }
+  .toc-panel[data-chapters] nav a { padding-inline: 4px; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .toc-panel[data-chapters] nav { background: var(--surface); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+@media (forced-colors: active) {
+  .toc-panel[data-chapters] nav { border: 1px solid CanvasText; }
+  .toc-panel[data-chapters] a[aria-current] { text-decoration: underline; }
+}

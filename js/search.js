@@ -144,18 +144,25 @@
     // The final surface is also the moving one. Cross-fading two backgrounds
     // leaves a double contour, especially on a wide display.
     const radius = getComputedStyle(dialog).borderTopRightRadius || '23px';
-    const options = { duration: out ? 250 : 360, direction: out ? 'reverse' : 'normal', fill: 'both' };
+    const fromBelow = from.top > to.top + 90;
+    const options = { duration: (out ? 250 : 360) + (fromBelow ? 60 : 0),
+      direction: out ? 'reverse' : 'normal', fill: 'both' };
+    // Individual translate is applied outside scale. Otherwise a dock 700px
+    // below the sheet appears to start a fraction of that distance away.
+    const origin = fromBelow
+      ? { translate: (from.right - to.right) + 'px ' + (from.top - to.top) + 'px' }
+      : { transform: 'translate(' + (from.right - to.right) + 'px, ' + (from.top - to.top) + 'px)' };
     const surface = sheet.animate([
       {
-        transform: `translate(${from.right - to.right}px, ${from.top - to.top}px)`,
+        ...origin,
         scale: `${from.width / to.width} ${from.height / to.height}`,
         borderRadius: '50%', opacity: 0
       },
-      { opacity: 1, borderRadius: '48px', offset: .5 },
-      { transform: 'none', scale: '1 1', borderRadius: radius, opacity: 1 }
+      { opacity: 1, borderRadius: '48px', offset: fromBelow ? .32 : .5 },
+      { transform: 'none', translate: 'none', scale: '1 1', borderRadius: radius, opacity: 1 }
     ], { ...options, easing: 'cubic-bezier(.2,.78,.2,1)' });
     const content = panel.animate([
-      { opacity: 0 }, { opacity: 0, offset: .46, easing: 'ease-in-out' }, { opacity: 1 }
+      { opacity: 0 }, { opacity: 0, offset: fromBelow ? .56 : .46, easing: 'ease-in-out' }, { opacity: 1 }
     ], options);
     effects.push(surface, content);
     surface.onfinish = surface.oncancel = settle;

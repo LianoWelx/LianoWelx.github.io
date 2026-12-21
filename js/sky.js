@@ -159,8 +159,9 @@
         for (let i=0; i<=20; i++) {
           const u = i/20;
           const v = u*7-5.3*t+side*.78;
-          const y = 29 + u*(7 + 9*side - gust*12 + 6*Math.sin(v) + 1.9*Math.sin(v*2.1));
-          const width = (1.9-.65*u)*(1+.24*Math.sin(v))*(side ? .77 : 1);
+          const bend = Math.sin(v);
+          const y = 29 + u*(7 + 9*side - gust*12 + 6*bend + 1.9*Math.sin(v*2.1));
+          const width = (1.9-.65*u)*(1+.24*bend)*(side ? .77 : 1);
           ctx.lineTo(63-u*length,y-width);
           if (i < 20) lower[i] = y+width;
         }
@@ -198,15 +199,22 @@
     const strands = Array.from({length:225}, (_,i) => {
       const x = i*3.55;
       return { x, left:202+.89*x, base:416-.25*x,
+        driftSin:Math.sin(.014*x), driftCos:Math.cos(.014*x),
+        liftSin:Math.sin(.008*x), liftCos:Math.cos(.008*x),
         gain:Math.sin(Math.PI*i/224)**1.5*(.65+.35*Math.cos(13.57*i)) };
     });
     return t => {
       ctx.setTransform(1,0,0,1,0,0);
       ctx.clearRect(0,0,ctx.canvas.width,ctx.canvas.height);
-      for (const {x,left,base,gain} of strands) {
-        const drift = Math.sin(.014*x + t*.61);
+      // Separate the fixed spatial phases from time via the angle addition
+      // formulas. All 225 rays share the same four samples on each frame.
+      const sd = Math.sin(t*.61), cd = Math.cos(t*.61);
+      const sl = Math.sin(t*.49), cl = Math.cos(t*.49);
+      for (const ray of strands) {
+        const {x,left,base,gain} = ray;
+        const drift = ray.driftSin*cd + ray.driftCos*sd;
         const fold = Math.sin(.027*x + t*.87 + drift*1.7);
-        const y = base + 26*drift + 12*fold + 24*Math.cos(.008*x+t*.49);
+        const y = base + 26*drift + 12*fold + 24*(ray.liftCos*cl - ray.liftSin*sl);
         const h = density*(.76+.2*drift+.14*fold);
         // Density × shear × translation × height in one absolute matrix.
         // Nothing accumulates across rays or frames; no state stack needed.
@@ -302,7 +310,8 @@
       returnToList = onReturn;
       root.toggleAttribute('data-watch',on);
       watch.setAttribute('aria-pressed',String(on));
-      watch.setAttribute('aria-label', onReturn ? '返回文章列表' : on ? '返回封面' : '看海');
+      watch.title = onReturn ? '返回文章列表' : on ? '返回封面' : '看海';
+      watch.setAttribute('aria-label', watch.title);
       text.textContent = on ? '返回' : '看海';
       const enabled = !reduced.matches && !root.hasAttribute('data-still');
       hint.hidden = !enabled;

@@ -1,35 +1,29 @@
 (() => {
-  const toggle = document.querySelector('.menu-toggle');
   const nav = document.getElementById('site-nav');
   const header = document.querySelector('.site-header');
   const toc = document.querySelector('.toc-panel');
-  const isExpanded = () => toggle.getAttribute('aria-expanded') === 'true';
-  const closeMenu = () => toggle.setAttribute('aria-expanded', 'false');
 
   // A single highlight moves between equal-width slots without measuring the header.
   const items = Array.from(nav.querySelectorAll('a'));
+  const controls = [...items, ...nav.querySelectorAll('button')];
   function aimAt(link) {
-    const index = items.indexOf(link);
+    const index = controls.indexOf(link);
     if (index < 0) nav.style.removeProperty('--over');
     else nav.style.setProperty('--over', index);
     nav.toggleAttribute('data-preview', index >= 0);
   }
   nav.addEventListener('pointerover', event => {
-    if (event.pointerType !== 'touch') aimAt(event.target.closest('a'));
+    if (event.pointerType !== 'touch') aimAt(event.target.closest('a, button'));
   });
   nav.addEventListener('pointerleave', () => aimAt(nav.querySelector(':focus-visible')));
   nav.addEventListener('focusin', event => aimAt(event.target));
   nav.addEventListener('focusout', event => aimAt(event.relatedTarget));
   window.addEventListener('pagehide', () => aimAt(null));
 
-  toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(!isExpanded())));
-  matchMedia('(max-width: 660px)').addEventListener('change', closeMenu);
   document.addEventListener('click', event => {
-    if (!toggle.contains(event.target)) closeMenu();
     if (toc && (!toc.contains(event.target) || event.target.closest('a'))) toc.open = false;
   });
   document.addEventListener('focusin', event => {
-    if (!toggle.contains(event.target) && !nav.contains(event.target)) closeMenu();
     if (toc && !toc.contains(event.target)) toc.open = false;
   });
   document.addEventListener('keydown', event => {
@@ -37,9 +31,6 @@
     if (toc?.open) {
       toc.open = false;
       toc.querySelector('summary').focus();
-    } else if (isExpanded()) {
-      closeMenu();
-      toggle.focus();
     }
   });
 
@@ -290,14 +281,24 @@
 
   const topLink = document.querySelector('.back-top');
   const progress = document.querySelector('.read-progress');
+  let lastScroll = 0;
   let frame;
   function updateScroll() {
     frame = null;
-    topLink.hidden = window.scrollY < 480;
-    header?.classList.toggle('scrolled', window.scrollY > 22);
+    // Finish geometry reads before changing the sticky controls.
+    const offset = window.scrollY;
+    const height = progress ? document.documentElement.scrollHeight - window.innerHeight : 0;
+    const hideLink = offset < 480;
+    if (topLink.hidden !== hideLink) topLink.hidden = hideLink;
+    header?.classList.toggle('scrolled', offset > 22);
     if (!progress) return;
-    const height = document.documentElement.scrollHeight - window.innerHeight;
-    const fraction = height > 0 ? Math.max(0, Math.min(window.scrollY / height, 1)) : 0;
+    // Hide only after a deliberate downward scroll in the reader. Keep the
+    // end of the article and keyboard navigation accessible, even after bounce.
+    const y = Math.max(0, Math.min(offset, height));
+    if (y < 60 || height-y < 24 || y < lastScroll-6) nav.toggleAttribute('data-tucked',false);
+    else if (y > lastScroll+12 && !nav.contains(document.activeElement)) nav.toggleAttribute('data-tucked',true);
+    if (Math.abs(y-lastScroll) > 12) lastScroll = y;
+    const fraction = height > 0 ? y / height : 0;
     progress.style.transform = 'scaleX(' + fraction + ')';
   }
   function scheduleScroll() {

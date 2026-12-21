@@ -70,7 +70,7 @@
 }
 .sky-star:nth-child(3n)::before { transform: rotate(90deg); }
 @media (prefers-reduced-motion: reduce) { .sky-window { display: none; } }
-.watch-sea { display: none; }
+button.watch-sea { display: none; }
 .watch-hint { display: none; }
 @media (prefers-reduced-motion: no-preference) {
   html[data-cover="open"][data-watch]:not([data-still]) .watch-hint {
@@ -86,19 +86,29 @@
   }
 }
 html:is([data-cover="open"], [data-cover="watching"]) button.watch-sea {
-  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
-  z-index: 11; position: fixed; height: 38px; min-width: 81px;
-  padding-inline: 15px; background: var(--glass); color: var(--ink); font-size: .8125rem;
-  font-weight: 550; border-radius: 99px; box-shadow: var(--glass-edge);
-  -webkit-backdrop-filter: saturate(145%) blur(12px);
-  backdrop-filter: saturate(145%) blur(12px);
-  top: calc(var(--bar) - 48px);
-  right: calc(max(var(--gutter), (100% - var(--content)) / 2) + 51px);
+  display: grid;
 }
-html:is([data-cover="open"], [data-cover="watching"]) .sea-toggle[hidden] + button.watch-sea {
-  right: max(var(--gutter), (100% - var(--content)) / 2);
+.sea-toggle:not([hidden]) + button.watch-sea {
+  right: calc(var(--sea-inset) + 50px);
 }
+.sea-back { opacity: 0; transform: translateX(6px) scale(.75); }
+html[data-watch] .sea-back { opacity: 1; transform: none; }
+html[data-watch] .sea-sun { opacity: 0; transform: translateY(5px) scale(.74); }
+html[data-watch] .sea-waves { opacity: 0; transform: translateX(-6px) scale(.7, .5); }
 @media (prefers-reduced-motion: no-preference) {
+  html[data-cover="entering"] button.watch-sea {
+    display: grid;
+    pointer-events: none;
+    animation: watch-away .2s ease-out both;
+  }
+  @keyframes watch-away {
+    to { opacity: 0; transform: scale(.84); visibility: hidden; }
+  }
+  html[data-watch] .sea-back, html:not([data-watch]) .sea-sun { transition-delay: .055s; }
+  @media (hover: hover) and (pointer: fine) {
+    html:not([data-watch]) .watch-sea:hover .sea-sun { transform: translateY(-1.5px); }
+    html[data-watch] .watch-sea:hover .sea-back { transform: translateX(-1px); }
+  }
   html[data-cover="open"] .cover-inner { transition: opacity .44s ease, transform .62s var(--ease); }
 }
 html[data-watch] .cover-inner { pointer-events: none; opacity: 0; transform: translateY(-9px); }
@@ -109,4 +119,3 @@ html[data-watch][data-still] .cover { cursor: default; }
   pointer-events: none;
 }
 .star-drop { mix-blend-mode: screen; }
-@media (max-height:440px) and (min-aspect-ratio:6/5) {html:is([data-cover="open"], [data-cover="watching"]) button.watch-sea { top:8px; }}
