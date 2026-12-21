@@ -1,4 +1,5 @@
 html:has(#site-search[open]) { overflow: hidden; }
+body:has(#site-search[open]) { padding-inline-end: var(--search-gutter, 0px); }
 
 #site-search {
   width: min(36rem, calc(100% - 2rem));
@@ -120,8 +121,5 @@ html:has(#site-search[open]) { overflow: hidden; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #site-search[open] { animation: search-in .2s var(--ease); }
-  @keyframes search-in {
-    from { opacity: 0; transform: translateY(-6px); }
-  }
+  #site-search[open], #site-search[open]::backdrop { animation: appear .16s ease-out; }
 }

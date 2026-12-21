@@ -164,22 +164,39 @@ test('海景只有一处在绘制，手动暂停、离开视区和系统减少�
   motion.matches = false;
   win.matchMedia = query => query.includes('reduced-motion') ? motion : new win.EventTarget();
   Object.defineProperty(doc, 'hidden', { value: false, configurable: true });
-  const frames = new Set();
+  const frames = new Map();
   let observe;
   win.IntersectionObserver = class { constructor(fn) { observe = fn; } observe() {} };
   win.ResizeObserver = class { observe() {} };
-  win.requestAnimationFrame = () => { const id = Symbol(); frames.add(id); return id; };
+  win.requestAnimationFrame = fn => { const id = Symbol(); frames.set(id, fn); return id; };
   win.cancelAnimationFrame = id => frames.delete(id);
+  const clear = t.mock.fn();
+  const crest = t.mock.fn();
   win.HTMLCanvasElement.prototype.getContext = () => ({
-    createRadialGradient: () => ({ addColorStop() {} }), fillRect() {}, setTransform() {}
+    setTransform() {}, clearRect: clear, beginPath() {}, moveTo() {}, quadraticCurveTo: crest, fill() {}
   });
-  for (const canvas of [cover, scene]) {
-    Object.defineProperties(canvas, { clientWidth: { value: 390 }, clientHeight: { value: 440 } });
+  for (const layer of [cover.parentElement, scene.parentElement]) {
+    Object.defineProperties(layer, { clientWidth: { value: 390 }, clientHeight: { value: 440 } });
   }
   win.eval(read('js/sea.js'));
-  observe([cover, scene].map(target => ({ target, isIntersecting: true })));
+  observe([cover, scene].map(target => ({ target: target.parentElement, isIntersecting: true })));
   assert.equal(frames.size, 1);
   assert.equal(cover.width, 390);
+  // Use the no-WebGL fallback at 120 Hz. Adjacent frames must actually render
+  // different wave heights, not just queue a callback that skips the frame.
+  const water = cover.parentElement.querySelector('canvas.sea-water');
+  assert.ok(water && water.height > 0 && water.height < 440);
+  const samples = [];
+  for (let i = 0; i < 5; i++) {
+    const [id, draw] = frames.entries().next().value;
+    frames.delete(id);
+    crest.mock.resetCalls();
+    draw(100 + i * 1000 / 120);
+    assert.equal(frames.size, 1);
+    assert.equal(clear.mock.callCount(), i + 1);
+    samples.push(crest.mock.calls[0].arguments[1]);
+  }
+  assert.equal(new Set(samples).size, samples.length);
   pause.click();
   await Promise.resolve();
   assert.equal(frames.size, 0);
@@ -193,9 +210,17 @@ test('海景只有一处在绘制，手动暂停、离开视区和系统减少�
   assert.equal(frames.size, 1);
   assert.equal(scene.width, 390);
   assert.equal(cover.width, 0);
-  observe([{ target: scene, isIntersecting: false }]);
+  assert.equal(scene.parentElement.querySelector('.sea-water'), water);
+  assert.equal(doc.querySelectorAll('.sea-water').length, 1);
+  Object.defineProperty(doc, 'hidden', { value: true, configurable: true });
+  doc.dispatchEvent(new win.Event('visibilitychange'));
   assert.equal(frames.size, 0);
-  observe([{ target: scene, isIntersecting: true }]);
+  Object.defineProperty(doc, 'hidden', { value: false, configurable: true });
+  doc.dispatchEvent(new win.Event('visibilitychange'));
+  assert.equal(frames.size, 1);
+  observe([{ target: scene.parentElement, isIntersecting: false }]);
+  assert.equal(frames.size, 0);
+  observe([{ target: scene.parentElement, isIntersecting: true }]);
   assert.equal(frames.size, 1);
   motion.matches = true;
   motion.dispatchEvent(new win.Event('change'));

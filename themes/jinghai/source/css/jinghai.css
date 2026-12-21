@@ -15,7 +15,7 @@
   --shade: rgb(38 89 111 / 10%);
   --mist: rgb(94 178 218 / 19%);
   --tide: rgb(107 218 196 / 18%);
-  --cover-art: url('../images/jinghai-dawn.webp');
+  --cover-art: url('../images/jinghai-dawn.webp?v=2');
   --cover-bg: #e4f1f4;
   --cover-title: #12353d;
   --cover-accent: var(--ac);
@@ -44,7 +44,7 @@
     --shade: rgb(0 8 12 / 22%);
     --mist: rgb(56 144 210 / 14%);
     --tide: rgb(40 203 181 / 10%);
-    --cover-art: url('../images/jinghai-moon.webp');
+    --cover-art: url('../images/jinghai-moon.webp?v=2');
     --cover-bg: #061417;
     --cover-title: #f7fbfb;
     --cover-accent: #91decd;
@@ -140,8 +140,8 @@ body > :is(header, main, footer) {
   border: 1px solid var(--rim);
   border-radius: 20px;
   box-shadow: inset 0 1px var(--shine), 0 8px 32px var(--shade);
-  -webkit-backdrop-filter: blur(22px) saturate(140%);
-  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(125%);
+  backdrop-filter: blur(14px) saturate(125%);
 }
 .brand, #site-nav a, .section-bar > a, .write-link, .post-tools > a, .toc-panel summary {
   display: inline-flex;
@@ -206,13 +206,31 @@ main { flex: 1 0 auto; padding-bottom: 44px; }
   pointer-events: none;
   background: var(--cover-art) calc(100% * var(--sea-x)) calc(100% * var(--sea-y)) / cover no-repeat;
 }
-.sea-light { display: block; width: 100%; height: 100%; }
+.sea-light, .sea-water { display: block; position: absolute; bottom: 0; left: 0; width: 100%; }
+.sea-light { bottom: auto; height: 0; opacity: 0; }
+.seascape .sea-light { mask-image: linear-gradient(transparent, black 24px); }
+@media (prefers-reduced-motion: no-preference) {
+  html:not([data-still]) .sea-light[width]:not([width="0"]) { animation: breathe 8.4s ease-in-out infinite; }
+  @keyframes breathe {
+    0%, 100% { opacity: .06; }
+    46% { opacity: .76; }
+  }
+}
 .seascape {
   --sea-x: .72;
   --sea-y: .68;
   height: var(--sky-height);
-  -webkit-mask-image: linear-gradient(black 54%, #000e 68%, #0004 87%, transparent);
-  mask-image: linear-gradient(black 54%, #000e 68%, #0004 87%, transparent);
+}
+/* Fade the surface with a static foreground instead of masking the live layers. */
+body:has(.seascape) { background: var(--bg); }
+.seascape::before {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  inset: 54% 0 -2px;
+  background: linear-gradient(transparent, var(--bg) 98%);
+  background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 7%, transparent) 30%,
+    color-mix(in srgb, var(--bg) 74%, transparent) 72%, var(--bg) 98%);
 }
 .hero {
   display: flex;
@@ -494,13 +512,21 @@ main { flex: 1 0 auto; padding-bottom: 44px; }
   .hero p { font-size: .75rem; letter-spacing: 0; }
 }
 
-/* Motion is limited to the incoming content. Navigation remains clickable. */
+/* One short dissolve over a full-opacity page. No scaling, blank frame or extra
+   animation on the title when the browser handles cross-document navigation. */
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   body { transition: color .22s, background-color .22s; }
-  main:not(.reader):not(:has(.hero)), .reader .post-tools, .reader .post-meta, .reader .post-body,
-  .reader .post-nav, .toc-panel[open] nav { animation: appear .34s var(--ease); }
-  @keyframes appear { from { opacity: .52; transform: translateY(6px); } }
+  @view-transition { navigation: auto; }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(root), ::view-transition-new(root) { animation: none; }
+  ::view-transition-old(root) {
+    z-index: 1;
+    animation: dissolve .2s cubic-bezier(.32, 0, .2, 1) both;
+  }
+  @keyframes dissolve { to { opacity: 0; } }
+  .toc-panel[open] nav { animation: appear .18s ease-out; }
+  @keyframes appear { from { opacity: 0; } }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; animation: none !important; }

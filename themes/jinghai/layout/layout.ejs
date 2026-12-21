@@ -27,8 +27,8 @@
   <% if (is_home_first_page()) { %>
     <link rel="stylesheet" href="<%= theme_asset('css/cover.css') %>">
     <script src="<%= theme_asset('js/cover.js') %>"></script>
-    <link rel="preload" href="<%= url_for('images/jinghai-dawn.webp') %>" as="image" media="(prefers-color-scheme: light)" fetchpriority="high">
-    <link rel="preload" href="<%= url_for('images/jinghai-moon.webp') %>" as="image" media="(prefers-color-scheme: dark)" fetchpriority="high">
+    <link rel="preload" href="<%= url_for('images/jinghai-dawn.webp') %>?v=2" as="image" media="(prefers-color-scheme: light)" fetchpriority="high">
+    <link rel="preload" href="<%= url_for('images/jinghai-moon.webp') %>?v=2" as="image" media="(prefers-color-scheme: dark)" fetchpriority="high">
     <script defer src="<%= theme_asset('js/sea.js') %>"></script>
   <% } %>
   <link rel="stylesheet" href="<%= theme_asset('css/jinghai.css') %>">

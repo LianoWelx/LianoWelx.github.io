@@ -40,11 +40,24 @@
     }
   }
 
-  // Carry only the title position across an ordinary article click. The header
-  // stays interactive and the browser keeps control of navigation and history.
+  // Keep the reading column still when a modal hides a classic desktop scrollbar.
+  document.getElementById('site-search')?.addEventListener('beforetoggle', event => {
+    if (event.newState !== 'open') return;
+    const gutter = Math.max(0, innerWidth - document.documentElement.clientWidth);
+    document.body.style.setProperty('--search-gutter', gutter + 'px');
+  });
+
+  // Cross-document transitions need no click interception. Leave history gestures
+  // to the browser and use a small content animation only on older engines.
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+  const nativeTransition = 'CSSViewTransitionRule' in window;
+  window.addEventListener('pageswap', event => {
+    if (event.activation?.navigationType === 'traverse' || reduced.matches) {
+      event.viewTransition?.skipTransition();
+    }
+  });
   const marker = 'jinghai-title';
-  document.addEventListener('click', event => {
+  function rememberArticle(event) {
     if (reduced.matches || event.defaultPrevented || event.button ||
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = event.target.closest('.post-link');
@@ -55,7 +68,7 @@
     try {
       sessionStorage.setItem(marker, JSON.stringify({ path: link.pathname, top, time: Date.now() }));
     } catch { /* Storage is optional in private browsing. */ }
-  });
+  }
 
   function enterArticle() {
     let start;
@@ -69,13 +82,28 @@
     if (!title?.animate || reduced.matches || start?.path !== location.pathname ||
         Date.now() - start.time > 1800 || location.hash) return;
     // Keep the direction of travel without flying across the reader.
-    const dy = Math.max(-10, Math.min(10, start.top - title.getBoundingClientRect().top));
-    title.animate([
-      { opacity: .45, transform: 'translateY(' + dy + 'px)' },
+    const dy = Math.round(Math.max(-10, Math.min(10, start.top - title.getBoundingClientRect().top)));
+    return title.animate([
+      { opacity: .65, transform: 'translateY(' + dy + 'px)' },
       { opacity: 1, transform: 'none' }
-    ], { duration: 320, easing: 'cubic-bezier(.22, .78, .18, 1)' });
+    ], { duration: 260, easing: 'cubic-bezier(.22, .78, .18, 1)' });
   }
-  enterArticle();
+  if (!nativeTransition) {
+    document.addEventListener('click', rememberArticle);
+    const navigation = performance.getEntriesByType?.('navigation')[0];
+    if (!navigation || navigation.type === 'navigate') {
+      let arrival = enterArticle();
+      if (!arrival && !location.hash && !reduced.matches && !document.documentElement.hasAttribute('data-cover')) {
+        const main = document.querySelector('main:not(.reader)');
+        arrival = main?.animate?.([{ opacity: .7 }, { opacity: 1 }], { duration: 190, easing: 'ease-out' });
+      }
+      if (arrival) {
+        const stop = () => arrival.cancel();
+        window.addEventListener('pagehide', stop, { once: true });
+        reduced.addEventListener?.('change', stop, { once: true });
+      }
+    }
+  }
 
   // Prefetch only on intent, without delaying any click.
   const requested = new Set();

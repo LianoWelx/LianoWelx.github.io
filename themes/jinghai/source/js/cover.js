@@ -9,16 +9,21 @@
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
     let animation;
 
+    function stop() {
+      if (!animation) return;
+      animation.onfinish = null;
+      animation.cancel();
+      animation = null;
+    }
+
     function done() {
       root.removeAttribute('data-cover');
-      animation?.cancel();
-      animation = null;
+      stop();
     }
 
     function sync() {
       if (!location.hash) {
-        animation?.cancel();
-        animation = null;
+        stop();
         root.dataset.cover = 'open';
         window.scrollTo({ top: 0, behavior: 'instant' });
         return;
@@ -29,15 +34,15 @@
       main.focus({ preventScroll: true });
       if (motion.matches || !cover.animate || location.hash !== '#posts') return done();
 
-      // One composited surface, independent of the hero's size and font metrics.
-      animation = cover.animate([
-        { opacity: 1, transform: 'none' },
-        { opacity: 0, transform: 'scale(1.025)' }
-      ], { duration: 520, easing: 'cubic-bezier(.37,0,.2,1)', fill: 'forwards' });
+      // Keep both paintings at their final scale. The page beneath is already interactive.
+      animation = cover.animate([{ opacity: 1 }, { opacity: 0 }], {
+        duration: 420, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'forwards'
+      });
       animation.onfinish = done;
     }
 
     window.addEventListener('hashchange', sync);
+    window.addEventListener('pagehide', () => { if (animation) done(); });
     window.addEventListener('pageshow', event => { if (event.persisted) sync(); });
     motion.addEventListener?.('change', () => { if (motion.matches && animation) done(); });
     if (location.hash && root.hasAttribute('data-cover')) sync();
