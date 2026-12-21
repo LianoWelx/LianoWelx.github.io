@@ -60,9 +60,38 @@
     throw new Error('图片压缩失败，请换一张较小的图片。');
   }
 
+  // Draft comparisons run as the author types. Avoid rescanning a large
+  // photo unless the value changed, without retaining discarded covers.
+  const checkedPhotos = new WeakMap();
+  function validPhoto(cover) {
+    const url = cover.jpeg;
+    if (typeof url !== 'string') return false;
+    if (checkedPhotos.get(cover) === url) return true;
+    if (!/^data:image\/jpeg;base64,\/9j\/[a-zA-Z0-9+/]*={0,2}$/.test(url)) return false;
+    checkedPhotos.set(cover, url);
+    return true;
+  }
+
+  // Resolve only the three supported cover formats, keeping the published
+  // path in the draft and the authenticated URL in the image element.
+  function coverImage(value) {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    const keys = Object.keys(value);
+    if (keys.length !== 1) return null;
+    if (keys[0] === 'preset' && ids.includes(value.preset)) return covers[value.preset];
+    if (keys[0] === 'src' && typeof value.src === 'string') {
+      const match = /^\/images\/uploads\/([0-9a-f]{64})\.jpg$/.exec(value.src);
+      if (match) return { src: '/api/cover?hash=' + match[1], label: '已上传的封面' };
+    }
+    if (keys[0] === 'jpeg' && validPhoto(value)) {
+      return { src: value.jpeg, label: '我的图片' };
+    }
+    return null;
+  }
+  window.journalCoverImage = coverImage;
+
   function image(value) {
-    if (!value) return '';
-    return value.jpeg || covers[value.preset].src;
+    return coverImage(value)?.src || '';
   }
   function display(img, src) {
     img.hidden = !src;
@@ -94,12 +123,9 @@
     });
 
     function restore(value) {
-      chosen = null;
-      if (value && ids.includes(value.preset)) chosen = { preset: value.preset };
-      else if (typeof value?.jpeg === 'string' && value.jpeg.startsWith('data:image/jpeg;base64,/9j/')) {
-        chosen = { jpeg: value.jpeg };
-      }
-      display($('titleCover'), image(chosen));
+      const item = coverImage(value);
+      chosen = item ? { ...value } : null;
+      display($('titleCover'), item?.src);
       $('coverButton').classList.toggle('has-cover', !!chosen);
       $('coverButton').title = chosen ? '更换文章封面' : '文章封面';
     }
@@ -110,13 +136,14 @@
       $('coverApply').disabled = false;
       stage.removeAttribute('aria-busy');
       $('coverPrompt').hidden = !!value;
-      display(sample, image(value));
-      $('coverName').textContent = value?.preset ? covers[value.preset].label : value ? '我的图片' : '无封面';
+      const item = coverImage(value);
+      display(sample, item?.src);
+      $('coverName').textContent = item?.label || '无封面';
       for (const button of gallery.children) {
         button.setAttribute('aria-pressed', String(button.dataset.id === value?.preset));
       }
       note.classList.toggle('error', !!error);
-      note.textContent = error || (value?.jpeg ? '已在本机压缩，确认发布时才会上传图片。'
+      note.textContent = error || (value?.jpeg ? '已在本机压缩，确认提交文章时才会上传图片。'
         : value ? '封面会随文章保存，刷新页面不会换图。' : '可从图库挑选，也可以保留纯文字排版。');
     }
 

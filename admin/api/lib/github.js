@@ -94,7 +94,7 @@ async function exchangeOAuthCode(code, redirectUri) {
   });
 }
 
-async function getInstallationToken() {
+async function getInstallationToken(permission = 'write') {
   const installationId = requireEnv('GITHUB_APP_INSTALLATION_ID');
   const body = await githubJson(`${GITHUB_API}/app/installations/${installationId}/access_tokens`, {
     method: 'POST',
@@ -104,7 +104,7 @@ async function getInstallationToken() {
     body: JSON.stringify({
       repositories: [requireEnv('GITHUB_REPO')],
       permissions: {
-        contents: 'write'
+        contents: permission
       }
     })
   });
@@ -223,9 +223,22 @@ async function findAvailablePostPath({ token, owner, repo, branch, datePrefix, s
   throw error;
 }
 
-// Build both files on one immutable snapshot. The only visible write is the
-// final fast-forward, which fails if another author advanced the branch.
-async function publishWithImage({ owner, repo, branch, token, post, cover, author }) {
+async function repository(permission = 'write') {
+  const owner = requireEnv('GITHUB_OWNER');
+  const repo = requireEnv('GITHUB_REPO');
+  const branch = process.env.GITHUB_BRANCH || 'source';
+  const token = await getInstallationToken(permission);
+  return { owner, repo, branch, token };
+}
+
+function authorFor(user) {
+  return {
+    name: user.name || user.login,
+    email: process.env.GITHUB_COMMITTER_EMAIL || 'actions@github.com'
+  };
+}
+
+async function openBranch({ owner, repo, branch, token }) {
   const base = `${GITHUB_API}/repos/${owner}/${repo}`;
   const api = (endpoint, data, method = data ? 'POST' : 'GET') => githubJson(base + endpoint, {
     method,
@@ -235,25 +248,28 @@ async function publishWithImage({ owner, repo, branch, token, post, cover, autho
   const { commit: head } = await api('/branches/' + encodeURIComponent(branch));
   const baseTree = head.commit.tree.sha;
   if (!head.sha || !baseTree) throw new Error('Missing branch head or base tree.');
-  const snapshot = { owner, repo, token, branch: head.sha };
-  const imagePath = 'source' + cover.src;
-  const [path, existing, blob] = await Promise.all([
-    findAvailablePostPath({ ...snapshot, datePrefix: post.datePrefix, slug: post.slug }),
-    getContentSha({ ...snapshot, path: imagePath }),
-    api('/git/blobs', { content: cover.base64, encoding: 'base64' })
+  return { api, owner, repo, branch, token, head, baseTree };
+}
+
+async function coverFile(git, cover) {
+  const path = 'source' + cover.src;
+  const [existing, blob] = await Promise.all([
+    getContentSha({ ...git, path, branch: git.head.sha }),
+    git.api('/git/blobs', { content: cover.base64, encoding: 'base64' })
   ]);
   if (existing && existing !== blob.sha) {
     throw Object.assign(new Error('封面文件与已有文件冲突，请重新选择封面。'), { statusCode: 409 });
   }
-  const tree = await api('/git/trees', {
-    base_tree: baseTree,
-    tree: [
-      { path, mode: '100644', type: 'blob', content: post.markdown },
-      { path: imagePath, mode: '100644', type: 'blob', sha: blob.sha }
-    ]
-  });
+  return { path, mode: '100644', type: 'blob', sha: blob.sha };
+}
+
+// All paths are checked at the same immutable revision. A concurrent push
+// prevents the final fast-forward, leaving the new post and its image invisible.
+async function commitFiles({ api, baseTree, head, branch, owner, repo }, files, message, author) {
+  const path = files[0].path;
+  const tree = await api('/git/trees', { base_tree: baseTree, tree: files });
   const commit = await api('/git/commits', {
-    message: `Publish post: ${post.title}`, tree: tree.sha, parents: [head.sha], author, committer: author
+    message, tree: tree.sha, parents: [head.sha], author, committer: author
   });
   try {
     await api('/git/refs/heads/' + branch.split('/').map(encodeURIComponent).join('/'),
@@ -270,18 +286,25 @@ async function publishWithImage({ owner, repo, branch, token, post, cover, autho
   };
 }
 
+async function publishWithImage(repo, post, cover, author) {
+  const git = await openBranch(repo);
+  const [path, image] = await Promise.all([
+    findAvailablePostPath({ ...repo, branch: git.head.sha, datePrefix: post.datePrefix, slug: post.slug }),
+    coverFile(git, cover)
+  ]);
+  return commitFiles(git, [
+    { path, mode: '100644', type: 'blob', content: post.markdown },
+    image
+  ], `Publish post: ${post.title}`, author);
+}
+
 async function publishPost(input, user) {
   const cover = parseCover(input.cover);
   const post = createMarkdown(input, cover);
-  const owner = requireEnv('GITHUB_OWNER');
-  const repo = requireEnv('GITHUB_REPO');
-  const branch = process.env.GITHUB_BRANCH || 'source';
-  const token = await getInstallationToken();
-  const author = {
-    name: user.name || user.login,
-    email: process.env.GITHUB_COMMITTER_EMAIL || 'actions@github.com'
-  };
-  if (cover?.base64) return publishWithImage({ owner, repo, branch, token, post, cover, author });
+  const source = await repository();
+  const author = authorFor(user);
+  if (cover?.base64) return publishWithImage(source, post, cover, author);
+  const { owner, repo, branch, token } = source;
   const path = await findAvailablePostPath({
     token,
     owner,
@@ -316,5 +339,11 @@ async function publishPost(input, user) {
 
 module.exports = {
   exchangeOAuthCode,
+  getInstallationToken,
+  repository,
+  openBranch,
+  authorFor,
+  coverFile,
+  commitFiles,
   publishPost
 };

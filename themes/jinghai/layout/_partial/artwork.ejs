@@ -1,11 +1,12 @@
 <%
   const { artwork, original } = theme.entries?.[post.slug] || {};
   const selected = post.cover && post_cover(post.cover);
-  const src = selected || (artwork && theme_asset(artwork));
+  const src = selected || (post.jinghai_managed !== true && artwork && theme_asset(artwork));
+  const showOriginal = original && (!selected || post.cover === '/' + artwork);
   if (src) {
 %>
   <span class="post-art" aria-hidden="true">
     <img src="<%= src %>" alt="" decoding="async" loading="<%= lazy ? 'lazy' : 'eager' %>"
-         <% if (!selected && original && is_post()) { %>data-full-src="<%= theme_asset(original) %>"<% } %>>
+         <% if (showOriginal && is_post()) { %>data-full-src="<%= theme_asset(original) %>"<% } %>>
   </span>
 <% } %>

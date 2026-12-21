@@ -1,7 +1,8 @@
 const PREFIX = 'life-of-liano-admin-v';
-const CACHE_NAME = PREFIX + '4';
+const CACHE_NAME = PREFIX + '5';
 const SHELL = [
   '/', '/styles.css', '/app.js', '/manifest.webmanifest', '/icon.svg',
+  '/library.js', '/library.css', '/compare.js', '/compare.css',
   '/vendor/marked.min.js', '/vendor/purify.min.js', '/markdown.js', '/covers.js', '/cover-picker.js'
 ];
 const IMAGES = [

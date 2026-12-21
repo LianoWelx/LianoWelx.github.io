@@ -32,6 +32,20 @@ function render(post, reader = false) {
   return artwork({ ...helpers, post, lazy: !reader, is_post: () => reader });
 }
 
+test('在后台改过的旧日记使用保存的标题和摘要，移除封面时不回退旧图', async () => {
+  const hexo = new Hexo(join(__dirname, '..'), { silent: true });
+  hexo.theme.config.entries = { diary: { title: '旧展示名', description: '旧摘要' } };
+  await hexo.loadPlugin(join(themeDir, 'scripts/entries.js'));
+  const info = hexo.extend.helper.get('entry_info');
+  const post = { slug: 'diary', title: '新标题', description: '', jinghai_managed: true };
+  assert.deepEqual(info(post), { title: '新标题', description: '' });
+  assert.equal(info({ ...post, jinghai_managed: false }).title, '旧展示名');
+  assert.equal(JSDOM.fragment(render(post, true)).querySelector('img'), null);
+  const restored = { ...post, cover: '/images/first-diary.webp' };
+  assert.equal(JSDOM.fragment(render(restored, true)).querySelector('img').dataset.fullSrc,
+    helpers.theme_asset(legacy.original));
+});
+
 test('图库里每张图在写作台和正式博客都有同一份文件', () => {
   for (const {src} of Object.values(gallery)) {
     const file = src.slice(1);

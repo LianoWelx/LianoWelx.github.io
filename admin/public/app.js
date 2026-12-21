@@ -8,7 +8,7 @@
   const writing = form.querySelector('.writing');
   const small = matchMedia('(max-width: 760px)');
   const fields = ['title', 'content', 'description', 'categories', 'tags', 'slug'];
-  let draftKey;
+  let draftKey, base = null, library, newDraft = null;
   let dirty = false;
   let publishing = false;
   let published = false;
@@ -31,6 +31,158 @@
     $('status').textContent = message;
     $('commit').hidden = $('newPost').hidden = $('loginAgain').hidden = true;
   }
+
+  function editingPost() {
+    const { title, content, description, categories, tags } = payload(false);
+    if (base.categories.length && !categories.length) categories.push('生活');
+    if (base.tags.length && !tags.length) tags.push('生活');
+    const { id, sha, date } = base;
+    return { id, sha, date, title, content, description, categories, tags, cover: cover.value };
+  }
+
+  function expireSession() {
+    status('登录已过期，请在此标签页重新登录。', 'error');
+    $('loginAgain').hidden = false;
+  }
+
+  function showPane(name) {
+    $('account').open = false;
+    $('goBack').hidden = name !== 'edit';
+    $('openLibrary').hidden = name !== 'write';
+    $('composePost').hidden = $('library').hidden = name !== 'list';
+    $('editorShell').hidden = name === 'list';
+    document.querySelector('.brand').hidden = name === 'edit';
+    $('slugField').hidden = name === 'edit';
+    $('postDate').hidden = name !== 'edit';
+    $('composePost').querySelector('span').textContent = newDraft ? '继续写' : '写文章';
+    document.title = (name === 'edit' ? base.title : name === 'list' ? '已发布文章' : '写作台') + ' · Life of Liano';
+    status();
+  }
+
+  function leaveEditor() {
+    clearTimeout(timer);
+    if (!$('editorShell').hidden && dirty && !published) saveDraft();
+    for (const dialog of dialogs) if (dialog.open) dialog.close();
+    base = null;
+    composing = published = dirty = resumeWriting = false;
+    previewDirty = markdownDirty = true;
+    form.reset();
+    mode('edit');
+    preview.scrollTop = content.scrollTop = 0;
+  }
+
+  function showWrite() {
+    leaveEditor();
+    showPane('write');
+    $('publishButton').innerHTML = '<i class="send"></i>发布';
+    $('publishButton').disabled = false;
+    $('draft').textContent = '新建文章';
+    if (newDraft) {
+      for (const key of fields) form.elements.namedItem(key).value = newDraft.data[key];
+      cover.restore(newDraft.cover);
+      savedCover = cover.value;
+      dirty = true;
+      $('draft').textContent = '已恢复草稿';
+    }
+    resizeTitle();
+    count();
+  }
+
+  function showList() {
+    leaveEditor();
+    showPane('list');
+    const request = library.load();
+    library.restoreScroll();
+    return request;
+  }
+
+  function startEdit(post, action, saved) {
+    leaveEditor();
+    base = post;
+    showPane('edit');
+    const data = { ...post, ...saved?.patch };
+    for (const key of fields) {
+      if (key === 'slug') continue;
+      form.elements.namedItem(key).value = Array.isArray(data[key]) ? data[key].join('，') : data[key];
+    }
+    cover.restore(data.cover);
+    $('postDate').textContent = post.date.replaceAll('-', '.');
+    $('draft').textContent = saved ? '已恢复草稿' : '未修改';
+    $('publishButton').innerHTML = '<span>保存</span><span class="wide-text">修改</span>';
+    dirty = !!saved;
+    $('publishButton').disabled = !dirty;
+    count();
+    resizeTitle();
+    if (action === 'preview') mode('preview');
+    if (action === 'cover') {
+      $('coverButton').focus({ preventScroll: true });
+      $('coverButton').click();
+    }
+    if (saved && saved.sha !== base.sha) {
+      saveDraft();
+      status('已取回草稿。保存前请逐项核对与最新版的差异。');
+    }
+  }
+
+  function selectPost(post, action, push = true) {
+    const saved = library.draft(post.id);
+    const open = () => {
+      // Reuse the previous editor slot when the in-app back button returned
+      // to the list, so repeated edits don't grow the mobile history stack.
+      if (push) {
+        const target = '#post/' + encodeURIComponent(post.id);
+        if (history.state?.editorSlot) history.replaceState(null, '', target);
+        else history.pushState(null, '', target);
+      }
+      startEdit(post, action, saved);
+    };
+    if (!saved || saved.sha === post.sha) return open();
+    // Never silently rebase an old edit after a second device has saved.
+    $('staleDialog').showModal();
+    $('mergeDraft').onclick = () => {
+      $('staleDialog').close();
+      open();
+    };
+    $('viewLatest').onclick = () => {
+      $('staleDialog').close();
+      history.replaceState(null, '', '#posts');
+    };
+  }
+
+  function route() {
+    if (publishing) {
+      history.replaceState(null, '', base ? '#post/' + encodeURIComponent(base.id) : location.pathname);
+      return;
+    }
+    const hash = location.hash;
+    if (hash === '#posts') return showList();
+    if (!hash.startsWith('#post/')) return showWrite();
+    const request = showList();
+    let id;
+    try { id = decodeURIComponent(hash.slice(6)); } catch { return; }
+    const open = () => {
+      if (location.hash !== hash || $('library').hidden) return;
+      const post = library.get(id);
+      if (post) selectPost(post, 'edit', false);
+    };
+    if (request) request.then(open);
+    else open();
+  }
+
+  $('openLibrary').addEventListener('click', () => {
+    if (publishing) return;
+    history.pushState(null, '', '#posts');
+    showList();
+  });
+  $('goBack').addEventListener('click', () => {
+    if (publishing) return;
+    history.replaceState({ editorSlot: true }, '', '#posts');
+    showList();
+  });
+  $('composePost').addEventListener('click', () => {
+    history.pushState(null, '', location.pathname);
+    showWrite();
+  });
 
   function values() {
     return Object.fromEntries(new FormData(form));
@@ -122,9 +274,20 @@
   // Isolate drafts by account and tab. No draft content is sent to a server.
   function saveDraft() {
     if (!draftKey || published || publishing) return;
+    if (base) {
+      const update = editingPost();
+      if (countPending) count(update.content);
+      const patch = library.changes(base, update);
+      dirty = Object.keys(patch).length > 0;
+      const stored = library.remember(base, patch);
+      $('draft').textContent = !dirty ? '未修改' : stored ? '草稿已暂存' : '刷新会丢失草稿';
+      $('publishButton').disabled = !dirty;
+      return;
+    }
     const data = values();
     if (countPending) count(data.content);
     dirty = !!cover.value || fields.some(key => data[key]);
+    newDraft = dirty ? { data, cover: cover.value } : null;
     try {
       if (dirty) sessionStorage.setItem(draftKey, JSON.stringify(data));
       else sessionStorage.removeItem(draftKey);
@@ -154,6 +317,7 @@
         }
         cover.restore(JSON.parse(sessionStorage.getItem(draftKey + ':cover')));
         savedCover = cover.value;
+        newDraft = { data: values(), cover: cover.value };
         dirty = true;
         $('draft').textContent = '已恢复草稿';
       }
@@ -163,6 +327,7 @@
   }
 
   function clearDraft() {
+    newDraft = null;
     clearTimeout(timer);
     try {
       sessionStorage.removeItem(draftKey);
@@ -173,6 +338,7 @@
   }
 
   function changed(event) {
+    if (base) $('publishButton').disabled = false;
     if (published) {
       published = false;
       $('publishButton').disabled = false;
@@ -229,7 +395,7 @@
 
   function review(event) {
     event.preventDefault();
-    if (!draftKey || publishing || published || $('publishDialog').open || $('settings').open || $('coverDialog').open) return;
+    if (composing || !draftKey || publishing || published || $('publishDialog').open || $('settings').open || $('coverDialog').open) return;
     content.blur();
     for (const field of [title, content]) {
       if (!field.value.trim() || field.value.length > field.maxLength) {
@@ -250,22 +416,69 @@
       return;
     }
     saveDraft();
-    $('review').replaceChildren(renderHeader(post));
+    if (base && !dirty) return;
+    $('publishHeading').textContent = base ? '确认修改' : '确认发布文章？';
+    $('confirmPublish').textContent = base ? '确认保存' : '确认发布';
+    $('saveNote').textContent = base ? '将更新这篇文章，原链接和发布日期不变。' :
+      '将提交到 GitHub，构建完成后所有人都能在博客上阅读。';
+    $('review').replaceChildren(base ? window.buildPostChanges(base, editingPost()) : renderHeader(post));
     $('publishDialog').showModal();
+    $('review').scrollTop = 0;
+  }
+
+  async function submitEdit(post) {
+    let result;
+    try {
+      const response = await fetch('/api/posts', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(post)
+      });
+      if (response.status === 401 || response.status === 403) return expireSession();
+      if (response.status === 409) {
+        library.invalidate();
+        status('线上版本有变化，草稿已保留。请返回已发布文章，刷新后重新打开核对。', 'error');
+        return;
+      }
+      result = await response.json();
+      if (!response.ok || !result.ok || result.post?.id !== post.id || !result.post.sha) {
+        status(result.message || '未能保存修改，草稿已保留。', 'error');
+        return;
+      }
+    } catch {
+      library.invalidate();
+      status('暂未收到保存结果，草稿已保留。请返回列表刷新后确认。', 'error');
+      return;
+    }
+    library.saved(result.post);
+    dirty = false;
+    history.replaceState({ editorSlot: true }, '', '#posts');
+    showList();
+    status('《' + result.post.title + '》修改已提交，博客正在构建。', 'success');
+    showCommit(result.commitUrl);
+  }
+
+  function showCommit(url) {
+    if (/^https:\/\/github\.com\//i.test(url)) {
+      $('commit').href = url;
+      $('commit').hidden = false;
+    }
   }
 
   async function publish() {
     if (!$('publishDialog').open || publishing || published) return;
-    const body = JSON.stringify(payload());
+    // Disabled controls are excluded from FormData. Take one snapshot before
+    // locking the editor to prevent duplicate submissions.
+    const post = base ? editingPost() : payload();
     $('publishDialog').close();
     clearTimeout(timer);
     publishing = true;
     $('confirmPublish').disabled = $('logoutButton').disabled = true;
     for (const field of form.elements) field.disabled = true;
-    status('正在提交文章…');
+    $('goBack').disabled = $('openLibrary').disabled = true;
+    status(base ? '正在保存修改…' : '正在提交文章…');
     try {
+      if (base) return await submitEdit(post);
       const response = await fetch('/api/publish', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' }, body
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(post)
       });
       const result = await response.json();
       if (response.status === 401) {
@@ -274,20 +487,19 @@
         return;
       }
       if (!response.ok || !result.ok) throw new Error(result.message || '提交失败，请稍后重试。');
+      library.invalidate();
       published = true;
       clearDraft();
       $('draft').textContent = '已提交';
       status('文章已提交，博客正在构建。', 'success');
       $('newPost').hidden = false;
-      if (/^https:\/\/github\.com\//i.test(result.commitUrl)) {
-        $('commit').href = result.commitUrl;
-        $('commit').hidden = false;
-      }
+      showCommit(result.commitUrl);
     } catch (err) {
       status(err instanceof TypeError || err instanceof SyntaxError
         ? '暂未收到提交结果。请先查看博客，避免重复发布。' : err.message, 'error');
     } finally {
       publishing = false;
+      $('goBack').disabled = $('openLibrary').disabled = false;
       for (const field of form.elements) field.disabled = false;
       $('confirmPublish').disabled = $('logoutButton').disabled = false;
       $('publishButton').disabled = published;
@@ -300,6 +512,7 @@
       const response = await fetch('/api/logout', { method: 'POST' });
       if (!response.ok) throw new Error();
       clearDraft();
+      library.clear();
       form.reset();
       location.reload();
     } catch {
@@ -353,7 +566,11 @@
           $('initial').hidden = true;
         }
         status();
+        library = window.createPostLibrary(user.login, selectPost, expireSession);
         restoreDraft(user.login);
+        showPane('write');
+        window.addEventListener('popstate', route);
+        if (location.hash) route();
         return;
       }
       const error = new URLSearchParams(location.search).get('error');
@@ -440,7 +657,7 @@
   });
   $('logoutButton').addEventListener('click', () => {
     $('account').open = false;
-    if (dirty) $('logoutDialog').showModal();
+    if (dirty || newDraft || library.hasDrafts()) $('logoutDialog').showModal();
     else logout();
   });
   $('confirmLogout').addEventListener('click', () => {
@@ -482,7 +699,18 @@
       if (settingsFields.contains(field)) field.scrollIntoView({ block: 'nearest' });
     }).observe(settingsFields);
   }
-  window.addEventListener('pagehide', () => { if (dirty) saveDraft(); });
+  function flushDraft() {
+    if (dirty && !$('editorShell').hidden && !publishing) {
+      clearTimeout(timer);
+      saveDraft();
+    }
+  }
+  window.addEventListener('pagehide', flushDraft);
+  document.addEventListener('visibilitychange', () => { if (document.hidden) flushDraft(); });
+  document.addEventListener('keydown', event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's' &&
+        !$('editorShell').hidden && !dialogs.some(dialog => dialog.open)) review(event);
+  });
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
   init();
 })();

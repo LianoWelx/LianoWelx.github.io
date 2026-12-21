@@ -57,7 +57,8 @@ test('后台更新后接管后续请求，只清理旧后台缓存，离线可�
   assert.ok(!(await caches.keys()).includes('life-of-liano-admin-v1'));
   network.mock.mockImplementation(async () => { throw new Error('offline'); });
   for (const route of ['/', '/admin', '/admin/', '/styles.css', '/app.js', '/markdown.js', '/covers.js', '/cover-picker.js',
-    '/vendor/marked.min.js', '/vendor/purify.min.js', '/manifest.webmanifest', '/icon.svg']) {
+    '/vendor/marked.min.js', '/vendor/purify.min.js', '/manifest.webmanifest', '/icon.svg',
+    '/library.js', '/library.css', '/compare.js', '/compare.css']) {
     const canonical = route.startsWith('/admin') ? '/' : route;
     assert.equal(await (await visit(route)).text(), 'initial ' + origin + canonical);
   }
@@ -86,7 +87,7 @@ test('有网络时校验更新，断网时回退最新静态文件，错误响�
 
 test('后台缓存不处理接口、登录回调、私有请求或外部文件', async t => {
   const { visit, network } = worker(t);
-  for (const route of ['/api/me', '/api/auth/callback?code=example', '/?error=example', '/admin?state=example',
+  for (const route of ['/api/me', '/api/posts', '/api/cover?hash=abc', '/api/auth/callback?code=example', '/?error=example', '/admin?state=example',
     '/app.js?code=example', '/draft.md', '/icons/private.json', 'https://images.example.org/icon.svg']) {
     assert.equal(await visit(route), undefined, route);
   }

@@ -5,7 +5,7 @@
   <% if (!terms.length) { %><p class="empty">还没有<%= page.title %></p><% } %>
   <% terms.forEach(term => {
     const latest = term.posts.sort('date', -1).first();
-    const artwork = theme.entries?.[latest?.slug]?.artwork;
+    const artwork = latest?.jinghai_managed !== true && theme.entries?.[latest?.slug]?.artwork;
     const src = (latest?.cover && post_cover(latest.cover)) || (artwork && theme_asset(artwork));
   %>
     <a class="term" href="<%= url_for(term.path) %>">

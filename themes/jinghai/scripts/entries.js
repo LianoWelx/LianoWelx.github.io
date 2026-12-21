@@ -2,7 +2,7 @@
 
 // Keep display copy separate from Hexo's source documents and permalink keys.
 function entry(post) {
-  const override = hexo.theme.config.entries?.[post.slug];
+  const override = post.jinghai_managed === true ? null : hexo.theme.config.entries?.[post.slug];
   return {
     title: override?.title || post.title || '未命名文章',
     description: override?.description || post.description || ''

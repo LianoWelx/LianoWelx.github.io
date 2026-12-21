@@ -14,7 +14,7 @@ const post = {
 };
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status });
 
-async function editor(t, { authenticated = true, publish, mobile = false, saved } = {}) {
+async function editor(t, { authenticated = true, publish, mobile = false, saved, manage } = {}) {
   const log = new VirtualConsole();
   const errors = [];
   // jsdom cannot reload the document after a successful logout.
@@ -40,6 +40,7 @@ async function editor(t, { authenticated = true, publish, mobile = false, saved 
       : { authenticated });
     if (path === '/api/logout') return json({ ok: true });
     if (path === '/api/publish' && publish) return publish();
+    if (manage && (path === '/api/posts' || path.startsWith('/api/posts?cursor='))) return manage(options, path);
     throw new Error('Unexpected request ' + path);
   };
   window.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
@@ -62,7 +63,7 @@ async function editor(t, { authenticated = true, publish, mobile = false, saved 
   if (saved) {
     for (const [key, value] of Object.entries(saved)) window.sessionStorage.setItem(key, value);
   }
-  for (const script of ['covers.js', 'cover-picker.js', 'app.js']) window.eval(asset(script));
+  for (const script of ['covers.js', 'cover-picker.js', 'compare.js', 'library.js', 'app.js']) window.eval(asset(script));
   await tick();
 
   function write(fields = post) {
@@ -75,6 +76,143 @@ async function editor(t, { authenticated = true, publish, mobile = false, saved 
   const values = () => Object.fromEntries(new window.FormData(form));
   return { doc, get, calls, write, values, submissions: () => calls.filter(c => c.path === '/api/publish') };
 }
+
+const sample = {
+  id: 'first', sha: 'a'.repeat(40), title: '风与海', date: '2026-04-11', cover: null,
+  description: '', categories: ['生活'], tags: ['日记'], content: '傍晚。\n'
+};
+const diary = { ...sample, id: 'second', title: '晨光', sha: 'b'.repeat(40), cover: { preset: 'first-diary' } };
+
+test('手机从列表给原文配图并保存正文，确认只发一次更新，新文章草稿独立保留', async t => {
+  const updates = [];
+  let done;
+  const { get, write, submissions, doc } = await editor(t, { mobile: true, manage(options) {
+    if (!options.method) return json({ posts: [sample, diary] });
+    updates.push(options);
+    return new Promise(resolve => { done = resolve; });
+  } });
+  write(post);
+  get('openLibrary').click();
+  await tick();
+  doc.querySelector('.thumb').click();
+  assert.ok(get('coverDialog').open);
+  get('coverShuffle').click();
+  const preset = get('coverGallery').querySelector('[aria-pressed=true]').dataset.id;
+  get('coverApply').click();
+  const content = '傍晚，海面起风了。\n';
+  write({ content });
+  get('goBack').click();
+  doc.querySelector('[data-filter=changed]').click();
+  assert.equal(get('rows').childElementCount, 1);
+  doc.querySelector('.edit-post').click();
+  assert.equal(get('content').value, content);
+  get('publishButton').click();
+  assert.deepEqual([...get('review').querySelectorAll('.change-field')].map(n => n.dataset.field), ['cover','content']);
+  get('confirmPublish').click();
+  get('confirmPublish').click();
+  assert.equal(updates.length, 1);
+  assert.equal(updates[0].method, 'PUT');
+  assert.deepEqual(JSON.parse(updates[0].body), { ...sample, content, cover: { preset } });
+  assert.ok(get('publishButton').disabled && get('goBack').disabled);
+  const saved = { ...JSON.parse(updates[0].body), sha: 'c'.repeat(40) };
+  done(json({ ok: true, post: saved }));
+  await tick();
+  assert.equal(submissions().length, 0);
+  assert.ok(!get('library').hidden);
+  assert.ok(doc.querySelector('.restore-post').hidden);
+  assert.match(get('status').textContent, /已提交/);
+  assert.equal(get('rows').childElementCount, 2);
+  get('composePost').click();
+  assert.equal(get('title').value, post.title);
+  assert.equal(get('content').value, post.content);
+  assert.ok(get('titleCover').hidden);
+});
+
+test('并发修改保留手机草稿，仅在确认取回后合并改过的字段，重新核对后才提交', async t => {
+  const remote = { ...sample, title: '电脑改过的标题', sha: 'd'.repeat(40) };
+  const updates = [];
+  const { get, doc, write } = await editor(t, { mobile: true, manage(options) {
+    if (!options.method) return json({ posts: [updates.length ? remote : sample] });
+    updates.push(JSON.parse(options.body));
+    if (updates.length === 1) return json({ error: 'conflict' }, 409);
+    return json({ ok: true, post: { ...updates[1], sha: 'e'.repeat(40) } });
+  } });
+  get('openLibrary').click();
+  await tick();
+  doc.querySelector('.edit-post').click();
+  write({ content: '手机上的草稿' });
+  get('publishButton').click();
+  get('confirmPublish').click();
+  await tick();
+  assert.match(get('status').textContent, /版本有变化/);
+  assert.equal(get('content').value, '手机上的草稿');
+  get('goBack').click();
+  await tick();
+  doc.querySelector('.edit-post').click();
+  assert.ok(get('staleDialog').open);
+  assert.equal(updates.length, 1);
+  get('mergeDraft').click();
+  assert.equal(get('title').value, remote.title);
+  assert.equal(get('content').value, '手机上的草稿');
+  get('publishButton').click();
+  assert.equal(updates.length, 1);
+  assert.equal(get('review').querySelectorAll('.change-field').length, 1);
+  get('confirmPublish').click();
+  await tick();
+  assert.deepEqual(updates[1], { ...remote, content: '手机上的草稿' });
+});
+
+test('搜索已发布文章、预览已有上传图、草稿隔离、取消及确认丢弃、清理登出', async t => {
+  const hash = 'f'.repeat(64);
+  const photo = { ...sample, cover: { src: '/images/uploads/' + hash + '.jpg' } };
+  const { get, doc, write, calls } = await editor(t, { manage: () => json({ posts: [photo, diary] }) });
+  const win = doc.defaultView;
+  get('openLibrary').click();
+  await tick();
+  get('query').value = '晨光';
+  get('query').dispatchEvent(new win.Event('input'));
+  assert.equal(get('rows').childElementCount, 1);
+  doc.querySelector('.edit-post').click();
+  write({ content: '第二篇临时内容' });
+  win.dispatchEvent(new win.Event('pagehide'));
+  get('goBack').click();
+  get('query').value = '';
+  get('query').dispatchEvent(new win.Event('input'));
+  doc.querySelector('.read-post').click();
+  assert.equal(get('content').value, sample.content);
+  assert.equal(get('preview').querySelector('img').getAttribute('src'), '/api/cover?hash=' + hash);
+  get('editButton').click();
+  write({ content: '第一篇临时内容' });
+  get('goBack').click();
+  doc.querySelector('.restore-post').click();
+  get('restoreDialog').querySelector('[data-dismiss]').click();
+  assert.equal(doc.querySelectorAll('.badge:not([hidden])').length, 2);
+  doc.querySelector('.restore-post').click();
+  get('confirmRestore').click();
+  assert.equal(doc.querySelectorAll('.badge:not([hidden])').length, 1);
+  assert.equal(calls.filter(c => c.method === 'PUT').length, 0);
+  get('logoutButton').click();
+  assert.ok(get('logoutDialog').open);
+  get('confirmLogout').click();
+  await tick();
+  assert.equal(win.sessionStorage.length, 0);
+});
+
+test('手机管理列表分页读完后统一排序，支持从其他页搜索并预览', async t => {
+  const { get, doc, calls } = await editor(t, { mobile: true, manage(options, path) {
+    return path === '/api/posts' ? json({ posts: [diary], next: 'next+page' })
+      : json({ posts: [{ ...sample, date: '2026-12-02' }], next: null });
+  } });
+  get('openLibrary').click();
+  await tick();
+  assert.equal(calls.at(-1).path, '/api/posts?cursor=next%2Bpage');
+  assert.equal(get('rows').childElementCount, 2);
+  assert.equal(doc.querySelector('.post-title').textContent, sample.title);
+  get('query').value = sample.title;
+  get('query').dispatchEvent(new doc.defaultView.Event('input'));
+  doc.querySelector('.read-post').click();
+  assert.match(get('preview').textContent, /风与海/);
+});
 
 test('窄屏键盘弹出时先处理工具栏点击，再收起正文和键盘', async t => {
   const { doc, get, write } = await editor(t);
