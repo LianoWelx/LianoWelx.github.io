@@ -1,0 +1,148 @@
+.sky-window, .sky-field, .sky-field > * { position: absolute; left: 0; top: 0; pointer-events: none; }
+.sky-window { inset: 0; overflow: hidden; z-index: 1; }
+.sky-field { width: 1672px; height: 941px; transform-origin: left top; }
+.arc-glint {
+  width: 138px;
+  height: 50px;
+  margin: -25px 0 0 -69px;
+  background: radial-gradient(ellipse closest-side, #fff 0%, #edffffb0 10%, #a2f1ff59 42%, transparent 100%);
+}
+.arc-glint::after {
+  content: "";
+  position: absolute;
+  inset: 22px 0;
+  border-radius: 50%;
+  background: radial-gradient(ellipse closest-side, white 10%, #efffffba 52%, transparent);
+}
+.sky-star {
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: white;
+  box-shadow: 0 0 5px 1px #aff5ffad, 0 0 14px 2px #58cdf784;
+}
+.sky-meteor {
+  width: 187px;
+  height: 2px;
+  transform-origin: left center;
+  border-radius: 50%;
+  background: linear-gradient(90deg, #fff, #baf3ff8a 20%, transparent);
+}
+.sky-meteor::before {
+  content: "";
+  position: absolute;
+  width: 5px;
+  height: 4px;
+  border-radius: 50%;
+  top: -1px;
+  background: white;
+  box-shadow: 0 0 6px #fff, 0 0 17px 3px #68d2ffb0;
+}
+.sky-gull { width: 38px; height: 24px; color: #15354e; }
+.sky-gull svg { display: block; width: 100%; height: 100%; overflow: visible; fill: currentColor; }
+.sky-gull .wing { transform-origin: 19px 14px; }
+.valley-fog {
+  background: radial-gradient(ellipse 30% 21% at 27% 39%,#e0f4fff2,transparent),
+    radial-gradient(ellipse 22% 16% at 51% 50%,#e0f2ffba,transparent),
+    radial-gradient(ellipse 36% 18% at 65% 56%,#e4f1ffae,transparent),
+    radial-gradient(ellipse 50% 36% at 48% 57%,#edf7ffad,transparent);
+}
+.night .valley-fog { filter: brightness(.82); }
+.peak-light {
+  width: 138px; height: 40px; margin: -20px 0 0 -69px;
+  background: radial-gradient(ellipse closest-side,#fffada,#ffc4868a 31%,transparent);
+}
+.sky-field > .lantern-glow {
+  left: 1390px; top: 589px; width: 118px; height: 102px;
+  margin: -51px 0 0 -59px;
+  background: radial-gradient(ellipse closest-side,#fffee7 1%,#ffeaa9 5%,#ffae45bf 13%,#ff922b54 30%,transparent 86%);
+}
+.lantern-glow::after {
+  content: ""; position: absolute; inset: 46px 2px 39px 21px;
+  background: radial-gradient(ellipse closest-side, #ffb95796,transparent);
+  transform: translateY(5px) rotate(8deg);
+}
+.arc-trail {
+  width: 136px; height: 8px; margin: -4px 0 0 -68px;
+  background: radial-gradient(ellipse closest-side,#fcffedbd,transparent);
+}
+.arc-glint::before {
+  content: ""; position: absolute; top: 25px; left: 67px;
+  width: 4px; height: 4px; border-radius: 50%; background: white;
+  box-shadow: 0 0 7px 3px white,-11px -5px 1px -1px white,-22px 7px 0 -1px #fff,
+    -24px -2px 2px 0 #d9ffff,-32px -9px 1px -1px #fff,-55px 11px 0 -1px #fff,
+    -73px -11px 1px 0 #f9ffe999,-84px 2px 0 -1px #d2ffffbf,-99px 19px 1px -1px #def9ff;
+}
+.orbit-foot {
+  width: 305px; height: 99px; margin: -49px 0 0 -152px;
+  background: radial-gradient(ellipse closest-side, #fff 2%,#fffaf0c2 10%,#ffd7975e 37%,transparent 97%);
+}
+.night .orbit-foot {
+  background: radial-gradient(ellipse closest-side,#fff 3%,#e2ffffde 9%,#65ffff6b 34%,transparent 95%);
+}
+.tidal-ring {
+  width: 428px; height: 48px; margin: -24px 0 0 -214px; border-radius: 50%;
+  border-bottom: 2px solid #ffffe1; border-inline: 6px solid #fff5c64d;
+  box-shadow: 0 5px 7px -5px #ffef97, inset 0 -7px 5px -6px #fff4b9cb;
+  -webkit-mask-image: linear-gradient(transparent 45%,black 82%);
+  mask-image: linear-gradient(transparent 45%,black 82%);
+}
+.night .tidal-ring { border-color: #a8ffff7d; border-bottom-color: #cdffff; box-shadow: 0 3px 9px -4px #5dfbff, inset 0 -7px 5px -6px #1df0ff; }
+.polar-light { opacity: .84; }
+.sky-star:nth-child(3n)::after, .sky-star:nth-child(3n)::before {
+  content: ""; position: absolute; inset: -6px .9px;
+  background: linear-gradient(transparent, #fff, transparent);
+}
+.sky-star:nth-child(3n)::before { transform: rotate(90deg); }
+@media (prefers-reduced-motion: reduce) { .sky-window { display: none; } }
+.watch-sea { display: none; }
+.watch-hint { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  html[data-watch]:not([data-still]) .watch-hint {
+    display: block; pointer-events: none; position: absolute;
+    inset: auto 0 max(9svh,32px); text-align: center;
+    text-shadow: 0 1px 3px #020818,0 0 13px #020818;
+    color: #fff; font-size: .8125rem; font-weight: 520; letter-spacing: .08em;
+    animation: star-tip 3.45s ease both;
+  }
+  @keyframes star-tip {
+    0%, 10%, to { opacity: 0; }
+    26%, 74% { opacity: 1; }
+  }
+}
+html[data-cover="open"] button.watch-sea {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  z-index: 11; position: fixed; height: 38px; min-width: 81px;
+  padding-inline: 15px; background: var(--glass); color: var(--ink); font-size: .8125rem;
+  font-weight: 550; border-radius: 99px; box-shadow: var(--glass-edge);
+  -webkit-backdrop-filter: saturate(145%) blur(12px);
+  backdrop-filter: saturate(145%) blur(12px);
+  top: calc(var(--bar) - 48px);
+  right: calc(max(var(--gutter), (100% - var(--content)) / 2) + 51px);
+}
+html[data-cover="open"] .sea-toggle[hidden] + button.watch-sea {
+  right: max(var(--gutter), (100% - var(--content)) / 2);
+}
+html[data-cover="open"] .cover-inner { transition: opacity .44s ease, transform .62s var(--ease); }
+html[data-watch] .cover-inner { pointer-events: none; opacity: 0; transform: translateY(-9px); }
+html[data-watch] .cover { cursor: crosshair; }
+html[data-watch][data-still] .cover { cursor: default; }
+.star-drop { position: fixed; z-index: 10; inset: 0; overflow: hidden; pointer-events: none; }
+.star-drop > i { position: absolute; top: 0; left: 0; pointer-events: none; }
+.star-drop .spark {
+  width: 112px; height: 3px; border-radius: 100%;
+  margin: -1.5px 0 0 -112px; transform-origin: right center;
+  background: linear-gradient(90deg,transparent,#ffd994ad 74%,#fff);
+}
+.star-drop .spark::after {
+  content: ""; position: absolute; right: -2px; top: -1px;
+  width: 6px; height: 6px; background: #fff; border-radius: 50%;
+  box-shadow: 0 0 6px 2px #fff, 0 0 18px 5px #feb65b, 0 0 32px 8px #ffe580ad;
+}
+.star-drop .drop { border-radius: 50%; width: 2px; height: 2px; background: #fff; box-shadow: 0 0 4px 1px #ffe095; }
+.star-drop .ripple {
+  width: 244px; height: 32px; margin: -16px 0 0 -122px; border-radius: 50%;
+  border: 1.5px solid #fff5c0; border-right-width: 4px; border-left-width: 4px;
+  box-shadow: 0 0 8px #fbd1737d,inset 0 -2px 6px #e7ffffab;
+}
+@media (max-height:440px) and (min-aspect-ratio:6/5) {html[data-cover="open"] button.watch-sea { top:8px; }}

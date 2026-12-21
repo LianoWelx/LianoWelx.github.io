@@ -1,16 +1,10 @@
-<% if (listing) { %>
-  <time class="post-date" datetime="<%= date_xml(post.date) %>">
-    <span class="icon icon-calendar" aria-hidden="true"></span>
-    <span class="year"><%= date(post.date, 'YYYY') %></span><span class="month-day"><%= date(post.date, 'MM.DD') %></span>
-  </time>
-<% } %>
-<div class="post-meta">
-  <% if (!listing) { %>
-    <time datetime="<%= date_xml(post.date) %>"><span class="icon icon-calendar" aria-hidden="true"></span><%= date(post.date, 'YYYY 年 M 月 D 日') %></time>
-  <% } %>
+<time class="post-date" datetime="<%= date_xml(post.date) %>"><%= date(post.date, 'YYYY 年 M 月 D 日') %></time>
+<% if (post.categories.length || post.tags.length) { %>
+  <div class="post-meta">
   <% for (const field of ['categories', 'tags']) { %>
     <% post[field].forEach(item => { %>
-      <a class="<%= field %>" href="<%= url_for(item.path) %>"><span class="icon icon-<%= field %>" aria-hidden="true"></span><%= item.name %></a>
+      <a class="<%= field %>" href="<%= url_for(item.path) %>"><%= item.name %></a>
     <% }) %>
   <% } %>
-</div>
+  </div>
+<% } %>

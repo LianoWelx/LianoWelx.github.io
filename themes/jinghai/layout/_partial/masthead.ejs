@@ -1,4 +1,2 @@
-<h1 <%- cover ? 'class="cover-title"' : 'id="site-title"' %>><% if (config.title === 'Life of Liano') { %>Life <em>of</em> Liano<% } else { %><%= config.title %><% } %><b aria-hidden="true">.</b></h1>
-<% if (config.subtitle) { const split = config.subtitle.indexOf('和'); %>
-  <p><% if (split > 0) { %><%= config.subtitle.slice(0, split) %><span><%= config.subtitle.slice(split) %></span><% } else { %><%= config.subtitle %><% } %></p>
-<% } %>
+<h1 <%- cover ? 'class="cover-title"' : 'id="site-title"' %>><%= config.title %></h1>
+<% if (config.subtitle) { %><p><%= config.subtitle %></p><% } %>

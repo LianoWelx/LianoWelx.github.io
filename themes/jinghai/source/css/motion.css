@@ -1,0 +1,239 @@
+/* The edge of the artwork stays attached to the content. Only the landscape
+   within that edge moves at a different rate in the depth study. */
+.horizon {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 auto;
+  height: var(--sky-height);
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: 0 0 clamp(24px, 3vw, 48px) clamp(24px, 3vw, 48px);
+}
+.horizon .seascape { border-radius: 0; }
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: scroll()) {
+    :root:is([data-motion="silk"],:not([data-motion])):not([data-cover]) .seascape {
+      animation: sea-scroll linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px var(--sky-height);
+    }
+    @keyframes sea-scroll { to { transform: translateY(16%); } }
+    :root:is([data-motion="silk"],:not([data-motion])):not([data-cover]) .hero > div {
+      animation: tide-title linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px calc(var(--sky-height) - 100px);
+    }
+    @keyframes tide-title {
+      12% { opacity: 1; }
+      73%, to { opacity: 0; transform: translateY(-22px); }
+    }
+  }
+}
+@media (max-width: 660px) { .horizon { border-radius: 0 0 25px 25px; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  :root {
+    --trip-time: 540ms;
+    --trip-curve: cubic-bezier(.22,.82,.18,1);
+    --frame-full: inset(0px 0px 0px 0px round 0px);
+  }
+  :root[data-trip="close"] { --trip-time: 430ms; }
+  :root[data-motion="depth"] { --trip-time: 630ms; --trip-curve: cubic-bezier(.3,.08,.16,1); }
+  :root[data-motion="cinema"] { --trip-time: 760ms; --trip-curve: cubic-bezier(.37,0,.23,1); }
+  ::view-transition { pointer-events: none; }
+  ::view-transition-group(root), ::view-transition-new(root), ::view-transition-old(root) {
+    animation: none;
+    mix-blend-mode: normal;
+  }
+  ::view-transition-old(root) { z-index: 1; animation: scene-out .26s var(--ease) both; }
+  ::view-transition-group(entry-art) {
+    z-index: 2;
+    animation-duration: var(--trip-time);
+    animation-timing-function: var(--trip-curve);
+    overflow: clip;
+    border-radius: 20px;
+  }
+  ::view-transition-old(entry-art), ::view-transition-new(entry-art) {
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 40%;
+    mix-blend-mode: normal;
+    animation-duration: var(--trip-time);
+    animation-timing-function: var(--trip-curve);
+  }
+  ::view-transition-old(entry-art):only-child, ::view-transition-new(entry-art):only-child { animation-duration: .22s; }
+  @keyframes scene-out { to { opacity: 0; } }
+
+  /* Keep the glass bar in place while the text passes underneath. Only
+     the photo changes size. No full-page scale, clipped page or rebound. */
+  :root:is(:not([data-motion]), [data-motion="silk"]) {
+    --trip-time: 390ms;
+    --trip-curve: cubic-bezier(.24,.34,.16,1);
+    --arrive: 0, 14px;
+    --depart: 0, -9px;
+  }
+  :root:is(:not([data-motion]), [data-motion="silk"])[data-trip="open"] { --trip-time: 560ms; }
+  :root:is(:not([data-motion]), [data-motion="silk"])[data-trip="close"] {
+    --trip-time: 490ms;
+    --arrive: 0, -10px;
+    --depart: 0, 14px;
+  }
+  :root[data-trip="next"] { --arrive: 20px, 0; --depart: -12px, 0; }
+  :root[data-trip="previous"] { --arrive: -20px, 0; --depart: 12px, 0; }
+  :root:is(:not([data-motion]), [data-motion="silk"])::view-transition { background: var(--bg); }
+  :root:is(:not([data-motion]), [data-motion="silk"])::view-transition-old(root) {
+    animation: pass-out var(--trip-time) var(--trip-curve) both;
+  }
+  :root:is(:not([data-motion]), [data-motion="silk"])::view-transition-new(root) {
+    animation: pass-in var(--trip-time) var(--trip-curve) both;
+  }
+  @keyframes pass-out {
+    from { opacity: 1; transform: none; }
+    33%, to { opacity: 0; transform: translate(var(--depart)); }
+  }
+  @keyframes pass-in {
+    from { opacity: 0; transform: translate(var(--arrive)); }
+    26% { opacity: 0; }
+    82% { opacity: 1; }
+    to { opacity: 1; transform: none; }
+  }
+  ::view-transition-group(site-bar) {
+    z-index: 3;
+    animation-duration: var(--trip-time);
+    animation-timing-function: var(--trip-curve);
+  }
+  ::view-transition-old(site-bar) { animation: none; opacity: 0; }
+  ::view-transition-new(site-bar) { animation: none; mix-blend-mode: normal; }
+
+  /* Native geometry follows both real rectangles. Re-crop the original
+     photograph between them, keeping the browser captures at either end. */
+  :root[data-artwork] { --card-corners: 25px 0 0 25px; --reader-corners: 22px; }
+  @media (max-width: 660px) {
+    :root[data-artwork] { --card-corners: 21px 21px 0 0; --reader-corners: 16px; }
+  }
+  :root[data-artwork]::view-transition-group(entry-art) { border-radius: 0; }
+  :root[data-artwork]::view-transition-image-pair(entry-art) {
+    overflow: clip;
+    background: var(--artwork) 50% 40% / cover no-repeat;
+    animation: round-photo var(--trip-time) var(--trip-curve) both;
+  }
+  :root[data-artwork][data-trip="close"]::view-transition-image-pair(entry-art) {
+    animation-direction: reverse;
+    animation-timing-function: cubic-bezier(.84,0,.76,.66);
+  }
+  @keyframes round-photo {
+    from { border-radius: var(--card-corners); }
+    to { border-radius: var(--reader-corners); }
+  }
+  :root[data-artwork]::view-transition-old(entry-art) { animation: scene-out 100ms ease-out both; }
+  :root[data-artwork]::view-transition-new(entry-art) {
+    animation: scene-out 90ms ease-in calc(var(--trip-time) - 90ms) reverse both;
+  }
+
+  /* A. Grow a window from the pressed card. The page inside never stretches. */
+  :root[data-motion="app"][data-trip="open"]::view-transition,
+  :root[data-motion="app"][data-trip="close"]::view-transition { background: #08111d; }
+  :root[data-motion="app"][data-trip="open"]::view-transition-new(root) {
+    z-index: 2;
+    animation: expand-card var(--trip-time) var(--trip-curve) both;
+  }
+  :root[data-motion="app"][data-trip="open"]::view-transition-old(root) {
+    animation: recede var(--trip-time) var(--trip-curve) both;
+  }
+  :root[data-motion="app"][data-trip="close"]::view-transition-old(root) {
+    z-index: 2;
+    animation: fold-card var(--trip-time) var(--trip-curve) both;
+  }
+  :root[data-motion="app"][data-trip="close"]::view-transition-new(root) {
+    animation: return-page var(--trip-time) var(--trip-curve) both;
+  }
+  @keyframes expand-card {
+    from { clip-path: var(--card-window); }
+    to { clip-path: var(--frame-full); }
+  }
+  @keyframes fold-card {
+    from { clip-path: var(--frame-full); }
+    82% { opacity: 1; }
+    to { clip-path: var(--card-window); opacity: 0; }
+  }
+  @keyframes recede { to { opacity: .54; transform: scale(.945); } }
+  @keyframes return-page {
+    from { opacity: .58; transform: scale(.955); }
+    74% { opacity: 1; transform: scale(1.006); }
+    to { transform: none; }
+  }
+  :root[data-motion="app"] .post-item:has(.post-link:active) {
+    transform: scale(.976);
+    transition-duration: .1s;
+  }
+
+  /* B. Let the foreground overtake the horizon, retaining native scrolling. */
+  :root[data-motion="depth"]::view-transition { background: var(--bg); }
+  :root[data-motion="depth"]::view-transition-new(root) {
+    z-index: 2;
+    animation: depth-in var(--trip-time) var(--trip-curve) both;
+  }
+  :root[data-motion="depth"]::view-transition-old(root) {
+    animation: depth-out var(--trip-time) var(--trip-curve) both;
+  }
+  :root[data-motion="depth"][data-trip="close"]::view-transition-old(root) {
+    z-index: 3;
+    animation: depth-in var(--trip-time) cubic-bezier(.72,0,.76,1) reverse both;
+  }
+  :root[data-motion="depth"][data-trip="close"]::view-transition-new(root) {
+    animation: depth-out var(--trip-time) cubic-bezier(.72,0,.76,1) reverse both;
+  }
+  @keyframes depth-in {
+    from { transform: translateY(12vh); opacity: 0; }
+    58% { opacity: 1; }
+    to { transform: none; }
+  }
+  @keyframes depth-out { to { transform: translateY(-5vh); opacity: 0; } }
+  @supports (animation-timeline: scroll()) {
+    /* Hidden creates an independent scroll container. The picture needs the
+       travel of the page, so keep its rounded crop without a scroll box. */
+    :root[data-motion="depth"] .post-link .post-art { overflow: clip; }
+    :root[data-motion="depth"]:not([data-cover]) :where(.seascape, .hero > div, .post-link .post-art img) {
+      animation: seascape-drift linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0px var(--sky-height);
+    }
+    :root[data-motion="depth"]:not([data-cover]) .hero > div { animation-name: title-lift; }
+    :root[data-motion="depth"]:not([data-cover]) .post-link .post-art img {
+      animation-name: reveal-art;
+      animation-timeline: view();
+      animation-range: entry 0% cover 72%;
+    }
+    @keyframes seascape-drift { to { transform: translateY(28%); } }
+    @keyframes title-lift { to { transform: translateY(-48px); opacity: 0; } }
+    @keyframes reveal-art { from { transform: scale(1.14) translateY(-4%); } to { transform: none; } }
+  }
+
+  /* C. One continuous optical dissolve, with the old frame easing closer. */
+  :root[data-motion="cinema"][data-cover="entering"] .cover-art::before {
+    content: "";
+    position: absolute;
+    inset: 12% 4% 18% 38%;
+    z-index: 1;
+    background: radial-gradient(ellipse closest-side, #f9feffad, #adf1ff45 57%, transparent);
+    animation: halo-exposure var(--flight) cubic-bezier(.38,0,.28,1) both;
+  }
+  @keyframes halo-exposure {
+    from { opacity: 0; transform: scale(.32); }
+    42% { opacity: .45; }
+    to { opacity: 0; transform: scale(1.65); }
+  }
+  :root[data-motion="cinema"]::view-transition-old(root) {
+    animation: film-out var(--trip-time) var(--trip-curve) both;
+  }
+  :root[data-motion="cinema"]::view-transition-new(root) {
+    animation: film-in var(--trip-time) var(--trip-curve) both;
+  }
+  @keyframes film-out { from { opacity: 1; } to { transform: scale(1.045); opacity: 0; } }
+  @keyframes film-in { from { transform: scale(1.025); } to { transform: none; } }
+  :root[data-motion][data-twilight]::view-transition-new(root) { animation: none; }
+  :root[data-motion][data-twilight]::view-transition-old(root) {
+    z-index: 5;
+    animation: scene-out .86s cubic-bezier(.36,.04,.24,1) both;
+  }
+}

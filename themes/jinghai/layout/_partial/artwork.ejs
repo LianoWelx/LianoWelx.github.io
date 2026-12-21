@@ -1,0 +1,6 @@
+<% const { artwork: art, original } = theme.entries?.[post.slug] || {}; if (art) { %>
+  <span class="post-art" aria-hidden="true">
+    <img src="<%= theme_asset(art) %>" alt="" decoding="async" loading="<%= lazy ? 'lazy' : 'eager' %>"
+         <% if (original && is_post()) { %>data-full-src="<%= theme_asset(original) %>"<% } %>>
+  </span>
+<% } %>

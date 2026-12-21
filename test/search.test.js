@@ -163,3 +163,62 @@ test('按纯文本渲染检索结果，只允许站内链接', async t => {
   assert.equal(select('.post-title').textContent, item.title);
   assert.equal(select('#search-results img'), null);
 });
+
+test('空查询只推荐最近四篇站内文章，实际检索仍保持索引顺序', async t => {
+  const posts = [2, 5, 3, 4, 1].map(day => ({
+    ...post, title: '日记 ' + day, url: '/blog/2026/04/0' + day + '/post/'
+  }));
+  const { open, select, query, doc } = page(t, async () => ok([
+    ...posts, { ...post, url: '//example.net/2026/12/01/post/' }
+  ]));
+  open.click();
+  await nextTick();
+  assert.equal(select('[role=status]').textContent, '最近发布');
+  assert.deepEqual([...doc.querySelectorAll('#search-recent time')].map(date => date.dateTime),
+    ['2026-04-05', '2026-04-04', '2026-04-03', '2026-04-02']);
+  assert.equal(select('#search-results a'), null);
+  query('日记');
+  assert.equal(select('#search-recent a'), null);
+  assert.equal(select('#search-results a').pathname, posts[0].url);
+  query('火星');
+  assert.equal(select('.search-list a'), null);
+  query('  ');
+  assert.equal(select('#search-recent a').pathname, posts[1].url);
+  assert.equal(select('#search-results a'), null);
+});
+
+test('空查询回车和输入法不会打开推荐，方向键可选择，另开标签保留弹窗', async t => {
+  const { doc, open, select, input, key, dialog } = page(t);
+  open.click();
+  await nextTick();
+  const link = select('#search-recent a');
+  let clicks = 0;
+  link.addEventListener('click', event => { event.preventDefault(); clicks++; });
+  key('Enter');
+  await new Promise(resolve => doc.defaultView.requestAnimationFrame(resolve));
+  assert.equal(clicks, 0);
+  key('ArrowDown', { isComposing: true });
+  assert.equal(doc.activeElement, input);
+  key('ArrowDown');
+  assert.equal(doc.activeElement, link);
+  key('ArrowUp');
+  assert.equal(doc.activeElement, input);
+  link.dispatchEvent(new doc.defaultView.MouseEvent('click', {
+    ctrlKey: true, bubbles: true, cancelable: true
+  }));
+  assert.ok(dialog.open);
+  link.click();
+  assert.ok(!dialog.open);
+  assert.equal(doc.activeElement, open);
+});
+
+test('索引为空时打开、输入和清空都不显示推荐', async t => {
+  const { open, select, query } = page(t, async () => ok([]));
+  open.click();
+  await nextTick();
+  for (const value of ['', '生活', ' ']) {
+    query(value);
+    assert.equal(select('.search-list a'), null);
+    assert.equal(select('[role=status]').textContent, '还没有文章');
+  }
+});

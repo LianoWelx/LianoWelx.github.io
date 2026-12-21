@@ -1,14 +1,15 @@
 <% if (!page.posts.length) { %><p class="empty">还没有文章</p><% } %>
-<% page.posts.forEach(post => {
+<% page.posts.forEach((post, index) => {
   const info = entry_info(post);
   const summary = info.description || truncate(strip_html(post.excerpt || post.content || '').trim(), { length: 110 });
 %>
   <article class="post-item">
-    <%- partial('_partial/meta', { post, listing: true }) %>
+    <%- partial('_partial/meta', { post }) %>
     <a class="post-link" data-post-link href="<%= url_for(post.path) %>">
+      <%- partial('_partial/artwork', { post, lazy: index > 0 }) %>
       <h2 class="post-title"><%= info.title %></h2>
       <% if (summary) { %><p class="summary"><%= summary %></p><% } %>
-      <span class="post-arrow" aria-hidden="true"><span class="icon icon-out"></span></span>
+      <span class="post-arrow" aria-hidden="true"><span class="icon icon-right"></span></span>
     </a>
   </article>
 <% }) %>

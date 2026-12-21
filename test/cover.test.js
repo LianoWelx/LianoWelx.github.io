@@ -12,6 +12,7 @@ const { JSDOM } = require('jsdom');
 
 const origin = 'https://blog.example.org';
 const read = path => readFileSync(join(__dirname, '../public', decodeURIComponent(path)), 'utf8');
+const source = path => readFileSync(join(__dirname, '../themes/jinghai/source', path), 'utf8');
 
 function page(t, path, referrer) {
   const url = new URL(path, origin);
@@ -22,24 +23,24 @@ function page(t, path, referrer) {
   return window;
 }
 
-async function home(t, path, reduced = false) {
+async function home(t, path, reduced = false, asset = read) {
   const win = page(t, path);
   const doc = win.document;
   for (const link of doc.querySelectorAll('link[rel="stylesheet"]')) {
     const style = doc.createElement('style');
-    style.textContent = read(new URL(link.href).pathname);
+    style.textContent = asset(new URL(link.href).pathname);
     doc.head.append(style);
   }
   win.matchMedia = query => ({ matches: reduced && query.includes('prefers-reduced-motion') });
   win.scrollTo = () => {};
   win.HTMLElement.prototype.getBoundingClientRect = () => new win.DOMRect(10, 30, 240, 100);
   const animations = [];
-  win.HTMLElement.prototype.animate = () => {
-    const animation = { cancel() {}, finish() { this.onfinish?.(); } };
+  win.HTMLElement.prototype.animate = function (frames, timing) {
+    const animation = { element: this, frames, timing, cancel() { this.cancelled = true; }, finish() { this.onfinish?.(); } };
     animations.push(animation);
     return animation;
   };
-  win.eval(read('js/cover.js'));
+  win.eval(asset('js/cover.js'));
   await once(win, 'DOMContentLoaded');
   const cover = doc.querySelector('a.cover');
   const main = doc.querySelector('main');
@@ -145,6 +146,24 @@ test('点击进入博客后焦点移到文章区，动画完成时收起封面',
   checkList();
 });
 
+test('封面按实际海景比例收拢，途中旋转屏幕会清理所有图层并立即显示列表', async t => {
+  const { win, cover, enter, animations, checkList } = await home(t, '/');
+  const art = cover.querySelector('.cover-art');
+  art.getBoundingClientRect = () => new win.DOMRect(-500, 120, 1672, 941);
+  win.document.querySelector('.seascape').getBoundingClientRect = () => new win.DOMRect(0, 0, 836, 470.5);
+  await enter();
+  const movement = animations.find(item => item.element === art);
+  assert.equal(movement.frames.at(-1).transform, 'translate(500px,-120px) scale(0.5)');
+  assert.equal(animations.filter(item => item.element.matches('.cover-copy > *')).length, 2);
+  win.dispatchEvent(new win.Event('resize'));
+  assert.equal(win.document.documentElement.dataset.cover, 'entering');
+  win.innerWidth = 390;
+  win.dispatchEvent(new win.Event('resize'));
+  assert.ok(animations.every(item => item.cancelled));
+  assert.equal(win.location.hash, '#posts');
+  checkList();
+});
+
 test('系统启用减少动态效果时点击即可阅读，无需等待动画', async t => {
   const { enter, animations, checkList } = await home(t, '/', true);
   await enter();
@@ -152,7 +171,92 @@ test('系统启用减少动态效果时点击即可阅读，无需等待动画',
   checkList();
 });
 
-test('海景只有一处在绘制，手动暂停、离开视区和系统减少动态均可停帧', async t => {
+test('快速点击保留文字当帧位置和透明度，地址栏收起和轻微滚动不截断转场', async t => {
+  const { win, cover, enter, animations, checkList } = await home(t, '/', false, source);
+  const title = cover.querySelector('h1');
+  const root = win.document.documentElement;
+  title.getBoundingClientRect = () => new win.DOMRect(10, root.dataset.cover === 'open' ? 38 : 30, 240, 40);
+  title.style.opacity = '.32';
+  await enter();
+  const outgoing = animations.find(item => item.element === title);
+  assert.equal(outgoing.frames[0].opacity, '0.32');
+  assert.equal(outgoing.frames[0].transform, 'translate(0px,8px)');
+  win.innerHeight += 62;
+  win.dispatchEvent(new win.Event('resize'));
+  win.scrollY = 4;
+  win.dispatchEvent(new win.Event('scroll'));
+  assert.equal(root.dataset.cover, 'entering');
+  assert.ok(!animations.some(item => item.cancelled));
+  for (const item of animations) item.finish();
+  assert.equal(cover.style.getPropertyValue('--cover-height'), '');
+  checkList();
+});
+
+test('默认丝滑与三种对比节奏的海平线几何一致，全程单幅不淡出，导航在交接前显现', async t => {
+  const durations = [];
+  for (const mode of ['', 'silk', 'app', 'depth', 'cinema']) {
+    const { win, cover, enter, animations } = await home(t, '/', false, source);
+    const art = cover.querySelector('.cover-art');
+    art.getBoundingClientRect = () => new win.DOMRect(-500, 120, 1672, 941);
+    win.document.querySelector('.seascape').getBoundingClientRect = () => new win.DOMRect(0, 0, 836, 470.5);
+    if (mode) win.document.documentElement.dataset.motion = mode;
+    await enter();
+    const picture = animations.find(item => item.element === art);
+    assert.ok(picture.frames.every(frame => frame.opacity === undefined || frame.opacity === 1));
+    assert.equal(picture.frames.at(-1).transform, 'translate(500px,-120px) scale(0.5)');
+    if (!mode || mode === 'silk') assert.ok(picture.frames.length > 2);
+    const search = animations.find(item => item.element.matches('.site-header .search-button'));
+    assert.ok(search.timing.delay > 0 && search.timing.delay + search.timing.duration < picture.timing.duration);
+    assert.equal(search.frames.at(-1).opacity, 1);
+    durations.push(picture.timing.duration);
+    for (const item of animations) item.finish();
+  }
+  assert.equal(durations[0], durations[1]);
+  assert.ok(durations[2] < durations[3] && durations[3] < durations[4]);
+});
+
+test('封面裁切跟随外层圆角，镜头运动不改变光环中心的轨迹', async t => {
+  const { win, cover, enter, animations } = await home(t, '/', false, source);
+  const sea = win.document.querySelector('.seascape');
+  const art = cover.querySelector('.cover-art');
+  art.getBoundingClientRect = () => new win.DOMRect(0, 0, 1672, 941);
+  sea.getBoundingClientRect = () => new win.DOMRect(0, 0, 1672, 560);
+  sea.style.borderBottomLeftRadius = '0px';
+  sea.parentElement.style.borderBottomLeftRadius = '42px';
+  win.innerHeight = 941;
+  await enter();
+  const clip = animations.find(item => item.element === cover);
+  assert.equal(clip.frames.at(-1).clipPath, 'inset(0 0 381px 0 round 0 0 42px 42px)');
+  const camera = animations.find(item => item.element === art);
+  assert.equal(camera.timing.easing, clip.timing.easing);
+  assert.equal(camera.timing.duration, clip.timing.duration);
+  const middle = camera.frames.find(item => item.offset === .5);
+  const [, dx, dy, scale] = middle.transform.match(/translate\(([-.\d]+)px,([-.\d]+)px\) scale\(([.\d]+)\)/).map(Number);
+  assert.ok(scale > 1 && scale < 1.04);
+  assert.ok(Math.abs(dx + 1185 * scale - 1185) < 1);
+  assert.ok(Math.abs(dy + 390 * scale - (390 - 381 * .46 / 2)) < 1);
+});
+
+test('窄屏上封面文案不从光环前穿过，页头文字按自身字号接续入场', async t => {
+  const { win, cover, enter, animations, checkList } = await home(t, '/', false, source);
+  const title = cover.querySelector('h1');
+  const target = win.document.querySelector('.hero h1');
+  title.getBoundingClientRect = () => new win.DOMRect(90, 132, 210, 40);
+  target.getBoundingClientRect = () => new win.DOMRect(23, 326, 190, 35);
+  win.innerWidth = 390;
+  await enter();
+  const from = animations.find(item => item.element === title);
+  const to = animations.find(item => item.element === target.parentElement);
+  assert.equal(from.frames.at(-1).opacity, 0);
+  assert.ok(from.timing.duration + from.timing.delay <= to.timing.delay);
+  assert.equal(to.frames[0].opacity, 0);
+  assert.equal(to.frames.at(-1).opacity, 1);
+  assert.equal(to.frames.at(-1).transform, 'none');
+  for (const item of animations) item.finish();
+  checkList();
+});
+
+function mockSea(t, asset, transition) {
   const win = page(t, '/');
   const doc = win.document;
   const root = doc.documentElement;
@@ -178,8 +282,58 @@ test('海景只有一处在绘制，手动暂停、离开视区和系统减少�
   for (const layer of [cover.parentElement, scene.parentElement]) {
     Object.defineProperties(layer, { clientWidth: { value: 390 }, clientHeight: { value: 440 } });
   }
-  win.eval(read('js/sea.js'));
+  win.eval(asset('js/sea.js'));
+  if (transition) {
+    root.removeAttribute('data-cover');
+    win.dispatchEvent(Object.assign(new win.Event('pagereveal'), { viewTransition: transition }));
+  }
   observe([cover, scene].map(target => ({ target: target.parentElement, isIntersecting: true })));
+  return { win, doc, root, cover, scene, pause, motion, frames, observe, clear, crest };
+}
+
+test('从文章回到列表，海面在收拢后启动，期间点击暂停则保持静止', async t => {
+  for (const paused of [false, true]) {
+    let complete;
+    const finished = new Promise(resolve => { complete = resolve; });
+    const { scene, frames, pause } = mockSea(t, source, { finished });
+    await Promise.resolve();
+    assert.equal(frames.size, 0);
+    assert.equal(scene.parentElement.querySelector('.sea-water'), null);
+    if (paused) pause.click();
+    complete();
+    await finished;
+    assert.equal(frames.size, paused ? 0 : 1);
+    assert.equal(Boolean(scene.parentElement.querySelector('.sea-water')), !paused);
+  }
+});
+
+test('海面交接沿用相同画布、呼吸进度和绘制循环，交接当帧就补画海浪', async t => {
+  const { root, cover, scene, frames, clear, crest } = mockSea(t, source);
+  const water = cover.parentElement.querySelector('.sea-water');
+  for (const time of [100, 125]) {
+    const [id, draw] = frames.entries().next().value;
+    frames.delete(id);
+    crest.mock.resetCalls();
+    draw(time);
+  }
+  const previous = crest.mock.calls[0].arguments[1];
+  const [pending] = frames.keys();
+  root.dataset.cover = 'entering';
+  await Promise.resolve();
+  assert.equal(cover.parentElement.querySelector('.sea-water'), water);
+  crest.mock.resetCalls();
+  root.removeAttribute('data-cover');
+  await Promise.resolve();
+  assert.equal(scene.parentElement.querySelector('.sea-water'), water);
+  assert.equal(cover.width, 0);
+  assert.equal(scene.style.animationDelay, '-0.025s');
+  assert.equal(clear.mock.callCount(), 3);
+  assert.equal(crest.mock.calls[0].arguments[1], previous);
+  assert.deepEqual([...frames.keys()], [pending]);
+});
+
+test('海景只有一处在绘制，手动暂停、离开视区和系统减少动态均可停帧', async t => {
+  const { win, doc, root, cover, scene, pause, motion, frames, observe, clear, crest } = mockSea(t, read);
   assert.equal(frames.size, 1);
   assert.equal(cover.width, 390);
   // Use the no-WebGL fallback at 120 Hz. Adjacent frames must actually render

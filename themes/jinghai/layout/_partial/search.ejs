@@ -1,17 +1,25 @@
 <dialog id="site-search" aria-label="搜索文章" data-index="<%= url_for(config.search.path) %>">
   <div class="search-panel">
-    <div class="search-bar">
-      <label for="search-query"><span class="icon icon-search" aria-hidden="true"></span></label>
-      <input type="search" id="search-query" aria-label="搜索关键词" aria-controls="search-results"
-             placeholder="搜索标题、日期或正文" autocomplete="off" enterkeyhint="search" autofocus>
+    <search class="search-bar">
+      <label for="search-query">
+        <span class="icon icon-search" aria-hidden="true"></span>
+        <input type="search" id="search-query" aria-label="搜索关键词" aria-controls="search-recent search-results"
+               placeholder="搜索文章、分类或标签" autocomplete="off" enterkeyhint="search" autofocus>
+      </label>
       <button type="button" aria-label="关闭搜索" data-search-close>
         <span class="icon icon-close" aria-hidden="true"></span>
       </button>
-    </div>
+    </search>
     <div class="search-feedback">
-      <span role="status"></span>
+      <span role="status" aria-atomic="true"></span>
       <button type="button" data-search-retry hidden>重试</button>
     </div>
-    <ul id="search-results" aria-label="搜索结果"></ul>
+    <ul class="search-list" id="search-recent" aria-label="最近发布"></ul>
+    <ul class="search-list" id="search-results" aria-label="搜索结果"></ul>
+    <footer class="search-keys">
+      <span><kbd>↑</kbd><kbd>↓</kbd>选择</span>
+      <span><kbd>Enter</kbd>打开</span>
+      <span><kbd>Esc</kbd>关闭</span>
+    </footer>
   </div>
 </dialog>

@@ -17,6 +17,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
+  <!-- Opt in before the browser reaches the body, including on a cold navigation. -->
+  <style media="(prefers-reduced-motion: no-preference)">@view-transition { navigation: auto; }</style>
   <meta name="theme-color" content="#eef6f9" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#081519" media="(prefers-color-scheme: dark)">
   <title><%= title %></title>
@@ -25,20 +27,27 @@
   <link rel="icon" href="<%= url_for('images/favicon.svg') %>" type="image/svg+xml">
   <link rel="apple-touch-icon" href="<%= url_for('images/favicon-180x180.png') %>">
   <% if (is_home_first_page()) { %>
+    <link rel="preload" href="<%= url_for('images/jinghai-sunrise.webp') %>" as="image" media="(prefers-color-scheme: light)" fetchpriority="high">
+    <link rel="preload" href="<%= url_for('images/jinghai-aurora.webp') %>" as="image" media="(prefers-color-scheme: dark)" fetchpriority="high">
     <link rel="stylesheet" href="<%= theme_asset('css/cover.css') %>">
     <script src="<%= theme_asset('js/cover.js') %>"></script>
-    <link rel="preload" href="<%= url_for('images/jinghai-dawn.webp') %>?v=2" as="image" media="(prefers-color-scheme: light)" fetchpriority="high">
-    <link rel="preload" href="<%= url_for('images/jinghai-moon.webp') %>?v=2" as="image" media="(prefers-color-scheme: dark)" fetchpriority="high">
+    <link rel="stylesheet" href="<%= theme_asset('css/sky.css') %>">
+    <script defer src="<%= theme_asset('js/sky.js') %>"></script>
     <script defer src="<%= theme_asset('js/sea.js') %>"></script>
   <% } %>
   <link rel="stylesheet" href="<%= theme_asset('css/jinghai.css') %>">
+  <link rel="stylesheet" href="<%= theme_asset('css/motion.css') %>">
   <link rel="stylesheet" href="<%= theme_asset('css/search.css') %>">
-  <script defer src="<%= theme_asset('js/jinghai.js') %>"></script>
+  <% if (is_post()) { %>
+    <link rel="stylesheet" href="<%= theme_asset('css/photo.css') %>">
+    <script defer src="<%= theme_asset('js/photo.js') %>"></script>
+  <% } %>
+  <script defer blocking="render" src="<%= theme_asset('js/jinghai.js') %>"></script>
   <script defer src="<%= theme_asset('js/search.js') %>"></script>
 </head>
-<body id="top">
+<body id="top" class="<%= is_home_first_page() ? 'journal' : is_post() ? 'reading' : 'catalog' %>">
   <% if (is_home_first_page()) { %>
-    <div id="posts" class="seascape" aria-hidden="true"><canvas class="sea-light"></canvas></div>
+    <div id="posts" class="horizon" aria-hidden="true"><div class="seascape"><canvas class="sea-light"></canvas></div></div>
     <a class="cover" href="#posts" aria-label="进入博客">
       <span class="cover-art" aria-hidden="true"><canvas class="sea-light"></canvas></span>
       <div class="cover-inner">
@@ -50,6 +59,11 @@
     <button type="button" class="sea-toggle icon-button" aria-label="暂停海景动效" title="暂停海景动效" hidden>
       <span class="icon" aria-hidden="true"></span>
     </button>
+    <button class="watch-sea" type="button" aria-pressed="false" hidden>
+      <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true">
+        <path d="M3 14q3-3 6 0t6 0 6 0M3 19q3-3 6 0t6 0 6 0M8 10a4 4 0 0 1 8 0"/>
+      </svg><span>看海</span>
+    </button>
   <% } %>
   <a class="skip" href="#main">跳到内容</a>
   <header class="site-header">
@@ -59,14 +73,15 @@
     <button class="icon-button menu-toggle" aria-expanded="false" aria-controls="site-nav" aria-label="导航菜单" type="button">
       <span class="icon icon-menu" aria-hidden="true"></span>
     </button>
-    <nav id="site-nav" aria-label="主导航">
+    <nav id="site-nav" aria-label="主导航" style="--count: <%= nav.length %>; --current: <%= nav.findIndex(item => item[2]) %>">
+      <span class="nav-light" aria-hidden="true"></span>
       <% for (const [label, path, active] of nav) { %>
         <a href="<%= path ? url_for('/' + path) : home %>" <%- active ? 'aria-current="page"' : '' %>><%= label %></a>
       <% } %>
     </nav>
     <button class="icon-button search-button" data-search-open aria-controls="site-search" aria-haspopup="dialog"
             aria-label="搜索文章" title="搜索文章 (Ctrl / ⌘ + K)" type="button">
-      <span class="icon icon-search" aria-hidden="true"></span><span class="search-label">搜索</span>
+      <span class="icon icon-search" aria-hidden="true"></span>
     </button>
   </header>
   <main id="main" tabindex="-1" class="<%= is_post() ? 'reader' : '' %>">
